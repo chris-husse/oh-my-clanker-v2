@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The entry of `just omc <verb>` (the record's "The tools"): one subcommand per verb of config.VERBS, the git facts
+"""The entry of `just omc <verb>`: one subcommand per verb of config.VERBS, the git facts
 in repo.py; `enter --resume` costs no git call beyond `rev-parse`. The standard library and pyyaml (config.py reads
 omc/config.yaml), run through the justfile's `uv run --frozen python -I`.
 Exit codes, the same for every verb: 0 yes / done, 1 no / none (one line on stdout says why), 2 a refusal or an error
@@ -248,7 +248,7 @@ def ported(args):
 
 
 def parser():
-    p = Parser(prog='omc', description="The omc/ pipeline's tool (AGENTS.md › The pipeline).")
+    p = Parser(prog='omc', description="The omc/ pipeline's tool.")
     verbs = p.add_subparsers(dest='verb', required=True, metavar='verb', parser_class=Parser)
     for verb in config.VERBS:
         if verb == 'enter':
@@ -315,7 +315,7 @@ def parser():
             s.add_argument('terminal', choices=config.VERBS['pass'])
             s.set_defaults(handler=count_pass)
         elif verb == 'lint':
-            s = verbs.add_parser('lint', help="the names the omc/ pipeline's skills use exist; a step of just check")
+            s = verbs.add_parser('lint', help="the names the omc/ pipeline's skills use exist")
             s.add_argument('--root', metavar='DIR', help='the tree to lint (default: the repository of the cwd)')
             s.set_defaults(handler=lint_tree)
         elif verb == 'gitnexus':

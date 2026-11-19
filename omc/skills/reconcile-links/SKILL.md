@@ -27,7 +27,7 @@ problem and list it in the End with the entry or the question, which `/review-de
 1. `ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just links-check) > /tmp/reconcile-links/check.txt`.
 2. Fix every `PROBLEM` line by reading the file around the line, and the target:
    - `dead-heading`: the heading was renamed. Find it in the target file by the reference's id (`W16`, a subtheme's
-     `T15.2`), else by meaning, and write its text as the anchor (every space as `%20`, every backtick as `%60`, see
+     `T9.2`), else by meaning, and write its text as the anchor (every space as `%20`, every backtick as `%60`, see
      `LINKS.md`). Gone entirely: see "Ask".
    - `dead-file`: the file moved or was renamed: `git log --follow --name-status --format=%h -- <old path>` names the
      new path. Deleted: link what replaced it (the commit that deleted it says); an old ruling or design page a rule's

@@ -1,8 +1,7 @@
-"""`just omc lint`, a step of `just check` (the record's "The tools": lint checks names, not the flow, D9). It reads
+"""`just omc lint`: lint checks names, not the flow. It reads
 every omc/pipeline/*/SKILL.md and omc/terminals/*/SKILL.md and reports a name that does not exist: a terminal after
 a `▣`, a verb or sub-verb of `just omc`, a recipe of the justfile or of a file it imports, a skill, a step id; a pipeline skill without its
-link in .claude/skills/ (Claude only, D21; D19), and a gate terminal (`config.GATES`) without its own (the record of
-2026-11-18 › "The gates as skills", D6); a terminal that speaks to the owner, runs an orchestrator or holds no
+link in .claude/skills/ (Claude only), and a gate terminal (`config.GATES`) without its own; a terminal that speaks to the owner, runs an orchestrator or holds no
 OUTCOME line (a search for the words, not a reading). Names are read only inside code spans and fenced blocks, but
 for the `▣` marks and the step headings; paths (`/tmp/x`), namespaced names (`superpowers:brainstorming`) and prose
 are not names.
@@ -31,7 +30,7 @@ IMPORT = re.compile(r'''^import\??[ \t]+(['"])(.+?)\1[ \t]*(?:#.*)?$''', re.M)
 OWNER = ('ask the owner', 'asks the owner', 'tell the owner', 'tells the owner', 'show the owner', 'shows the owner',
          'askuserquestion')
 # The orchestrators a terminal never runs: the pipeline's and the domain's that talk to the owner or carry decisions
-RUNS = (*config.PIPELINE, 'pose-questions', 'record-decision', 'answer-doubt', 'review-decisions', 'review-screens')
+RUNS = (*config.PIPELINE, 'pose-questions', 'record-decision', 'answer-doubt', 'review-decisions')
 OUTCOME = 'OUTCOME {"outcome": '
 
 

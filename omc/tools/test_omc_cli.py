@@ -1,4 +1,4 @@
-"""Tests of omc/tools/omc.py, the entry of `just omc` (the record's "The tools", "Where a skill is"). Run from the
+"""Tests of omc/tools/omc.py, the entry of `just omc`. Run from the
 repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_cli.py
 The tool runs as a subprocess in one temporary repository, omc_fixtures' `Repo` (a bare origin.git and a work clone on

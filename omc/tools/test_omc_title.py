@@ -1,6 +1,4 @@
-"""Tests of omc/tools/title.py, `just omc title set|release|apply` (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "3. The iTerm2 API worker and
-the hooked fish path"): quiet, config-free, exit codes 0/1/2, marker cooldown, serialized apply. omc 0.1.54's
+"""Tests of omc/tools/title.py, `just omc title set|release|apply`: quiet, config-free, exit codes 0/1/2, marker cooldown, serialized apply. omc 0.1.54's
 `tests/unit/test_title.py`, every case and expected byte kept, rewritten to unittest: the entry is omc.py's `main`
 (omc's was `omc.cli.main`), the worker's argv the port's (terminals.worker_argv), the fake worker replaces
 toolctx's bounded run (omc's tests patched `ToolContext.run_bounded`), the fake clock title.py's `_clock` and `_sleep`.

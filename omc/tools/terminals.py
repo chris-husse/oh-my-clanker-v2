@@ -1,5 +1,4 @@
-"""Terminal title adapters: iTerm2 sets an explicit API title; others use OSC 0 (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "2. The OSC 0 title").
+"""Terminal title adapters: iTerm2 sets an explicit API title; others use OSC 0.
 Ported from omc 0.1.54's `src/omc/terminals.py`: the same behavior and bytes, the worker's argv rewritten
 (`worker_argv`, here: omc built it in `iterm2_title.py`, which `title.py` and this module share; the worker itself is
 `omc/tools/iterm2_title.py`, run through the project's `uv` interpreter in its own process, so a missing `iterm2`

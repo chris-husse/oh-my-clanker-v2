@@ -1,8 +1,7 @@
-"""The omc/ pipeline's config, omc/config.yaml (the record of 2026-11-18-omc-session-review-terminal-tab-names ›
-"The models", "Going on by itself"; it replaces omc/config.toml, O9): the base branch, the branch prefix, the
+"""The omc/ pipeline's config, omc/config.yaml: the base branch, the branch prefix, the
 orchestrator's model, the hand-off flag `ask_for_provider_handoff` (absent: false), the tiers of `models`, the
-`complexity` mapping of a plan task's `Complexity:` line to a tier or the orchestrator, Claude's models only (D21),
-the `gitnexus` pin, the fork's origin and full commit sha (the record of 2026-11-18 › "GitNexus" › "The pin"), and
+`complexity` mapping of a plan task's `Complexity:` line to a tier or the orchestrator, Claude's models only,
+the `gitnexus` pin, the fork's origin and full commit sha, and
 `paths`, every path of the project the tools read (`Paths`; absent: the defaults, every glob list empty).
 Read with `yaml.safe_load`, so through the justfile's `uv run --frozen python -I` (pyyaml is pinned); the names every
 verb of `just omc` and `just design` share live here: `VERBS`, `PIPELINE`, `GATES`, `ROLES`."""
@@ -20,18 +19,16 @@ VERBS = {'enter': (), 'record': (), 'plan': (), 'git': ('rebased-on', 'one-commi
          'title': ('set', 'release', 'apply'), 'shell-integration': ('fish',), 'pass': ('harden', 'consistency')}
 # The four skills of omc/pipeline/, the words `just omc enter` takes
 PIPELINE = ('brainstorm', 'design', 'implement', 'audit')
-# The three gate terminals of omc/terminals/ that are also skills, /check, /build, /verify (the record of 2026-11-18 ›
-# "The gates as skills", D6)
+# The three gate terminals of omc/terminals/ that are also skills, /check, /build, /verify
 GATES = ('check', 'build', 'verify')
 # The roles of `just omc models`: the orchestrator, ▣ harden's first pass (the `max` tier), every later pass of ▣ harden
-# (`harden-repeat`, the `medium` tier: `just omc pass harden`, the check-coverage record's "A repeated design pass",
-# decision 17), then a coding task's `Complexity:`
+# (`harden-repeat`, the `medium` tier: `just omc pass harden`), then a coding task's `Complexity:`
 ROLES = ('orchestrator', 'harden', 'harden-repeat', 'simple', 'medium', 'high')
 COMPLEXITIES = ('simple', 'medium', 'high')
 HARDEN_TIER = 'max'
 HARDEN_REPEAT_TIER = 'medium'
 ORCHESTRATOR = 'orchestrator'  # the `complexity` value naming `orchestrator-model`
-# The cheap/fast tier: a model whose name holds one of these is refused (AGENTS.md)
+# The cheap/fast tier: a model whose name holds one of these is refused
 CHEAP = ('haiku', 'mini', 'nano', 'flash')
 
 

@@ -1,10 +1,8 @@
-"""Is it done (the record's "Is it done: four records and one comparison", D16): `just omc gate run | passed | skip`,
+"""Is it done: `just omc gate run | passed | skip`,
 `reviewed [--record]` and `settled [--record]`. A record names the commit it was made at and holds for the tree of now
 when everything changed since that commit (the working tree and the index against it, plus the untracked files) is
 a path the record does not cover (`gate_keep`, `review_keep`, `settled_keep`, of omc/config.yaml's `paths`). A
-settled design holds across the plan's commit and its ticks (`paths.plans` in `settled_keep`, as in `gate_keep`: the
-record of
-2026-11-18-omc-session-review-terminal-tab-names › "`/design` (changed)"), so `/design` started again after its `plan`
+settled design holds across the plan's commit and its ticks (`paths.plans` in `settled_keep`, as in `gate_keep`), so `/design` started again after its `plan`
 step skips its hardening.
 
 The records: `gate run <gate>` runs the project's own command `omc/bin/<gate>` at the root, its output passed through

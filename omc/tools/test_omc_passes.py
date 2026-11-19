@@ -1,6 +1,5 @@
 """Tests of omc/tools/passes.py, `just omc pass <harden|consistency>` and the clear of `just omc settled --record`:
-the count of a repeated design pass (the check-coverage record's "A repeated design pass: on Opus, material, three at
-most", decision 17): the first pass of ▣ harden on the role `harden` (tier `max`), every later one on `harden-repeat`
+the count of a repeated design pass: the first pass of ▣ harden on the role `harden` (tier `max`), every later one on `harden-repeat`
 (tier `medium`), every pass of ▣ consistency on the orchestrator, counted per branch, record and terminal. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_passes.py
 Each case gets its own temporary repository from omc_fixtures' `Repo`, on a branch `feature/x` holding one committed
@@ -20,8 +19,8 @@ import omc  # noqa: E402
 import passes  # noqa: E402
 from omc_fixtures import Repo  # noqa: E402
 
-RECORD = 'docs/superpowers/specs/2026-11-18-x-design.md'
-OTHER = 'docs/superpowers/specs/2026-11-18-y-design.md'
+RECORD = 'docs/superpowers/specs/2026-01-08-x-design.md'
+OTHER = 'docs/superpowers/specs/2026-01-08-y-design.md'
 
 
 class PassesTest(unittest.TestCase):

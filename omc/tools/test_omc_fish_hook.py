@@ -1,6 +1,5 @@
 """Tests of omc/tools/omc-title.fish, the fish title hook, in a real fish: restricted PATH, a stub helper, scrubbed
-iTerm2 env (the record of 2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" ›
-"3. The iTerm2 API worker and the hooked fish path"). omc 0.1.54's `tests/unit/test_fish_hook.py`, rewritten to
+iTerm2 env. omc 0.1.54's `tests/unit/test_fish_hook.py`, rewritten to
 unittest: the stub `omc` on PATH becomes the stub helper the hook's `__omc_title_helper` names (the conf.d copy is the
 installed form, fish_integration.installed_hook, with the stub as its helper), the cases of omc's `command -s omc`
 fallback become the empty helper's, and the hint names `just omc shell-integration fish disable`; every other case
@@ -26,7 +25,7 @@ from omc_stubs import host_bin  # noqa: E402
 HOOK = Path(HERE) / "omc-title.fish"
 SESSION = "w0t1p0:38B11221-B7E1-4F36-8A3B-50D549172632"
 UUID = "38B11221-B7E1-4F36-8A3B-50D549172632"
-# Scrubbed so `just check` inside iTerm2 never sees the developer's tab (spec §7).
+# Scrubbed so a test run inside iTerm2 never sees the developer's tab (spec §7).
 SCRUB = (
     "ITERM_SESSION_ID", "TERM_PROGRAM", "LC_TERMINAL", "TMUX", "STY",
     "OMC_FISH_TITLE_DISABLE", "OMC_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",

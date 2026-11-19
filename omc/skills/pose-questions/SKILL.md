@@ -100,8 +100,8 @@ the recommended default; then the closing sentence below, last, nothing after it
 
 Batch 1 of 2 (agreeing questions 1–5; then 5 one by one).
 
-**1. Q3 A worker's expense without a photo**
-Situation: a worker records an expense without a receipt photo. R9.3-2 names a warning for a payment's missing
+**1. Q3 A member's expense without a photo**
+Situation: a member records an expense without a receipt photo. R9.3-2 names a warning for a payment's missing
 photo; nothing names an expense.
 Options: (1) refused: the expense cannot be saved without a photo · (2) a warning row: it is saved, and the close
 shows it as a warning · (3) recorded plainly: no photo is asked for.
@@ -110,7 +110,7 @@ Picked: (2), the payment's rule carried to the expense; the subagent agrees.
 **2. Q4 …**
 …
 
-1. Q3 A worker's expense without a photo: (2) a warning row
+1. Q3 A member's expense without a photo: (2) a warning row
 2. Q4 …: (…)
 …
 

@@ -1,4 +1,4 @@
-"""The git facts of the omc/ pipeline (the record's "The tools"): the worktree's root, the merge-base with
+"""The git facts of the omc/ pipeline: the worktree's root, the merge-base with
 `origin/<base>`, the design record and the plan the branch added and committed since it (`just omc record`, `plan`),
 the plan's next task and its ticks (`plan --next`, `plan --tick`), and `just omc git rebased-on | one-commit | clean`.
 The standard library only; every git call goes through `git(root, …)`, the ones whose failure is a refusal through

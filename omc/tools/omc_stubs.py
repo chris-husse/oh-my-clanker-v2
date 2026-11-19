@@ -1,6 +1,5 @@
 """Fake executables on an isolated PATH dir for the ported tests' probe and argv cases: omc 0.1.54's
-`tests/unit/_stubs.py` (the record of 2026-11-18-omc-session-review-terminal-tab-names › "Testing": `_stubs.py` comes
-along as an omc/tools module), as far as the ported tests use it: `host_bin`, `make_stub`, `stub_env`. `host_bin`'s
+`tests/unit/_stubs.py`, as far as the ported tests use it: `host_bin`, `make_stub`, `stub_env`. `host_bin`'s
 missing tool fails the case with an AssertionError where omc's called `pytest.fail`. omc's codex and plugin stubs
 (`make_codex_stub`, `make_claude_stub`, the catalogs) serve tests not ported here (another provider, the plugin
 install). Imported by the tests of omc/tools after they put this directory on the path; not a test of its own."""

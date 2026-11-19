@@ -1,4 +1,4 @@
-"""Tests of omc/tools/repo.py, the git facts of `just omc record`, `plan` and `git` (the record's "The tools"). Run
+"""Tests of omc/tools/repo.py, the git facts of `just omc record`, `plan` and `git`. Run
 from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_repo.py
 Each case gets its own temporary repository from omc_fixtures' `Repo` (a bare origin.git and a work clone on main

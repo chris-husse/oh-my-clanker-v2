@@ -1,9 +1,8 @@
-"""`just design <brief-or-text>`, the omc/ pipeline's one shell command (the record's "`just design`", D3, D21; the
-record of 2026-11-18 › "`just design`, before the session", D8, D15): the primary, the slug, the lock, the pull,
+"""`just design <brief-or-text>`, the omc/ pipeline's one shell command: the primary, the slug, the lock, the pull,
 GitNexus, the worktree, the session, one step line each on stderr (`→ <what> … [ok]`, `[warn] <why>` or
 `[failed] <why>`). The primary checkout (the one `git rev-parse --git-common-dir` belongs to) must be on `<base>`, with
 no tracked changes and not diverged from `origin/<base>`, or the start is refused before anything is written. The slug
-is made outside the lock: a brief (an existing `*.md` file, `tasks/<name>.md`) gives its name; free text gives one
+is made outside the lock: a brief (an existing `*.md` file, `<name>.md` of `paths.briefs`) gives its name; free text gives one
 `claude -p` call, its answer checked (kebab-case, three to six words) and asked once more, then refused. A second
 start waits in line on the primary's `.cache/omc/design.lock` and never fails; the lock covers the primary's check
 again, the pull (`git fetch` and `git merge --ff-only` of `origin/<base>`), the GitNexus install and the refresh of
@@ -11,16 +10,14 @@ the primary's index at the pulled tip, and the worktree cut. Neither GitNexus st
 `[failed] <why>` and the line `GitNexus is stale: /explain answers from <sha>`. `feature/<slug>` is cut from
 `origin/<base>` with worktrunk, or entered again when the branch exists; after the release the context goes to
 `<worktree>/.cache/omc/brief.md`. Base and branch prefix come from omc/config.yaml; Claude only, no provider option.
-Then the launch as omc's (the record of 2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the
-notifications"): on macOS the fish title hook's conf.d copy is reconciled before the lock (`fish_integration`
+Then the launch as omc's: on macOS the fish title hook's conf.d copy is reconciled before the lock (`fish_integration`
 `reconcile`, a failure a `[warn]`); after the brief, the notification channel is wired in the worktree
 (`notify.wire_worktree`, `preferredNotifChannel: auto`, never blocking); the environment takes the `uv` venv out
 (`VIRTUAL_ENV` and its `bin` on `PATH`) and sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`, `OMC_SLUG=<slug>` and
 `OMC_PROVIDER=claude` (the slug's `claude -p` gets the first only); then the process becomes the interactive shell of
 `$SHELL`'s basename (fish, zsh, bash, else sh, `shells.py`) in the worktree, titled `<branch>`, its herdr exit report
 the origin, which runs `claude -n <slug> [--model <orchestrator-model>] '/brainstorm .cache/omc/brief.md'`, under
-`direnv exec .` when `direnv version` runs. A pull that moves the primary's HEAD runs the code it pulled first (the
-record of 2026-11-18 › "`just design` runs the code it pulled"), before the launch: the lock released, the process
+`direnv exec .` when `direnv version` runs. A pull that moves the primary's HEAD runs the code it pulled first, before the launch: the lock released, the process
 becomes the primary's `omc/tools/design.py` with the same arguments (`--origin=` with them), `OMC_DESIGN_PULLED` the
 pulled sha (that start pulls again but does not re-exec for it) and `OMC_DESIGN_SLUG` the slug (not asked twice);
 both are dropped from the environment once read, so the launch shell and the session never inherit them. A first
@@ -112,7 +109,7 @@ def say(text, end='\n'):
 
 
 class step:
-    """One step line (D8), a context manager: `→ <what> …` at the start, then the end word, `[ok]` unless the block
+    """One step line, a context manager: `→ <what> …` at the start, then the end word, `[ok]` unless the block
     calls `.warn(why)`; a Refused or Failed raised inside ends it `[failed] <why>` and goes on up. `.what` may be
     changed inside the block (the line is written again). `long` adds the elapsed time before the end word (from one
     second on) and keeps the line alive while it runs: refreshed in place every ten seconds on a TTY, a line

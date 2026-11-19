@@ -1,6 +1,4 @@
-"""Tests of omc/tools/notify.py, the notification channel the launch wires into the worktree (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "6. The notification
-channel"): omc 0.1.54's `tests/unit/test_notify.py`, every case and expected byte kept, rewritten to unittest. omc's
+"""Tests of omc/tools/notify.py, the notification channel the launch wires into the worktree: omc 0.1.54's `tests/unit/test_notify.py`, every case and expected byte kept, rewritten to unittest. omc's
 `get_provider("claude")` is `notify.CLAUDE`; its codex provider, for the one case of a provider with no worktree file,
 is `NoFile`, omc's base provider's `notification_setup` (`providers/base.py:62-64`, `{}`). Each case writes a
 temporary worktree. Run from the repository root:

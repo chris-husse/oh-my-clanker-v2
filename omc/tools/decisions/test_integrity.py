@@ -18,7 +18,7 @@ import decisions  # noqa: E402
 import integrity  # noqa: E402
 from decision_log_fixtures import FIXTURE, LOG_HEAD, T05, APPLIED, RECORDED, write_vault, entry, log_text, parse  # noqa: E402
 
-RECORD_PATH = 'superpowers/specs/2026-11-16-x-design.md'
+RECORD_PATH = 'superpowers/specs/2026-01-06-x-design.md'
 
 
 def record(n):
@@ -208,13 +208,13 @@ class GitRepoTest(unittest.TestCase):
         self.commit('main holds a record')
         self.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
         self.put('superpowers/specs/2026-01-01-old-design.md', '# Old, edited on the branch\n')
-        self.put('superpowers/specs/2026-11-16-new-design.md', '# New\n')
-        self.put('superpowers/specs/2026-11-16-new-plan.md', '# Plan\n')
+        self.put('superpowers/specs/2026-01-06-new-design.md', '# New\n')
+        self.put('superpowers/specs/2026-01-06-new-plan.md', '# Plan\n')
         self.commit('the branch adds its record and its plan')
-        self.put('superpowers/specs/2026-11-16-u-design.md', '# Untracked\n')
+        self.put('superpowers/specs/2026-01-06-u-design.md', '# Untracked\n')
         merge_base = self.git('rev-parse', 'origin/main').strip()
         self.assertEqual(integrity.branch_records(self.root, 'docs', merge_base),
-                         ['superpowers/specs/2026-11-16-new-design.md', 'superpowers/specs/2026-11-16-u-design.md'])
+                         ['superpowers/specs/2026-01-06-new-design.md', 'superpowers/specs/2026-01-06-u-design.md'])
 
     def test_a_row_survives_renumber(self):
         one, a2 = entry(1, APPLIED, title='One', context='One.'), entry(2, APPLIED, title='Cash is counted twice', context='A.')

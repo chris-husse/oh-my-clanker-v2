@@ -1,6 +1,4 @@
-"""`just omc title set|release|apply`: quiet helpers that pin or release the CALLER's iTerm2 tab (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "3. The iTerm2 API worker and
-the hooked fish path"). Ported from omc 0.1.54's `src/omc/title.py`: the same behavior and bytes (the lines, the
+"""`just omc title set|release|apply`: quiet helpers that pin or release the CALLER's iTerm2 tab. Ported from omc 0.1.54's `src/omc/title.py`: the same behavior and bytes (the lines, the
 failure marker's text, the state under `~/.omc`, `$OMC_HOME` when set), the imports rewritten to omc/tools' modules;
 the worker's argv is the port's (terminals.worker_argv). The standard library only; omc.py's `title` verb runs it.
 

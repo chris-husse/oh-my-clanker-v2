@@ -1,5 +1,4 @@
-"""Tests of omc/tools/terminal_title.py, `python3 -I <root>/omc/tools/terminal_title.py <title>` (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "2. The OSC 0 title"):
+"""Tests of omc/tools/terminal_title.py, `python3 -I <root>/omc/tools/terminal_title.py <title>`:
 omc 0.1.54's `tests/unit/test_terminal_title.py`, every case and expected byte kept, rewritten to unittest; the two
 argvs (the title command's and the iTerm2 worker's) are the ones the port rewrites. `run_bounded` is replaced on the
 context, as omc's tests patched it; no terminal and no iTerm2 is touched. Run from the repository root:

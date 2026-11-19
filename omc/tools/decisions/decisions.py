@@ -256,7 +256,7 @@ def is_guarded(path):
 
 
 def normalize(path, text):
-    """The text the guard compares (record §6): what the link tools write without a decision stripped. A link
+    """The text the guard compares: what the link tools write without a decision stripped. A link
     becomes its text, a rule's indented [E2E: …] line goes, a story's Rules line loses its @hashes. None stays None."""
     if text is None or not path.endswith('.md'):
         return text
@@ -345,7 +345,7 @@ class Vault:
 
     def resolve(self, name, gone=frozenset()):
         """A name of --affected as (the file it reaches, what the entry writes). gone: guarded paths deleted on the
-        branch, which a name may still reach (P5). RefError when it reaches nothing."""
+        branch, which a name may still reach. RefError when it reaches nothing."""
         name = name.strip()
 
         def exists(f):
@@ -457,7 +457,7 @@ class Entry:
 @dataclass
 class Log:
     lines: list
-    next: int | None  # the header's Next: n; None in the old header (P8)
+    next: int | None  # the header's Next: n; None in the old header
     entries: dict     # n -> Entry, in file order
     order: list = field(default_factory=list)  # every Entry in file order, an id twice included (a rebase's leftover)
     trimmed: list = field(default_factory=list)  # main's log only (main_log): the entries main held and trimmed since
@@ -557,12 +557,12 @@ def applied_on_main(e, log_base):
 
 def applied_on_branch(log_now, log_base):
     """The branch's applied entries: applied in the working tree's log and not applied on main, as the same decision
-    (record §6). An entry main held and trimmed since never counts, whichever side of a rebase kept it."""
+   . An entry main held and trimmed since never counts, whichever side of a rebase kept it."""
     return [e for e in log_now.order if e.status == Status.APPLIED and not applied_on_main(e, log_base)]
 
 
 def guard(vault, changes, log_now, log_base):
-    """One line per changed guarded page no entry applied on the branch names (record §6; D16: the file is the
+    """One line per changed guarded page no entry applied on the branch names (the file is the
     grain, an entry naming a rule covers its theme file)."""
     gone = deleted(changes)
     backed = set()
@@ -585,7 +585,7 @@ def unapplied(log):
 
 
 def open_questions(question_files):
-    """question_files: vault path -> text of every question file (question_files). One line per open question of a question file (P7)."""
+    """question_files: vault path -> text of every question file (question_files). One line per open question of a question file."""
     out = []
     for path, text in sorted(question_files.items()):
         lines = text.split('\n')
@@ -753,7 +753,7 @@ def renumber(log_now, log_base, branch_files, base_refs=()):
     if problems:
         raise RefError('the base (main) does not validate, so nothing is renumbered against it; fix main first:\n  '
                        + '\n  '.join(problems))
-    start = log_base.next or 1  # the old header holds no entries (P8)
+    start = log_base.next or 1  # the old header holds no entries
     own = [e for e in log_now.order if not on_main(e, log_base)]
     olds = [e.n for e in own]
     twice = sorted({n for n in olds if olds.count(n) > 1})
@@ -826,7 +826,7 @@ def renumber(log_now, log_base, branch_files, base_refs=()):
 
 def check(vault, log, head_log, base_log, gone=frozenset(), refs=()):
     """PROBLEM lines, empty when the log is sound. head_log and base_log: the log at HEAD and at the merge-base, parsed
-    (None: no such log). gone: the guarded pages deleted on the branch, which a name may still reach (P5). refs: (path,
+    (None: no such log). gone: the guarded pages deleted on the branch, which a name may still reach. refs: (path,
     1-based line, id) of every reference to a decision in the repository's files (tree_refs); each must name an id
     the log holds or main's log holds or held, else `dangling-decision`."""
     head = head_log or parse_log('')
@@ -869,12 +869,12 @@ def check(vault, log, head_log, base_log, gone=frozenset(), refs=()):
         if e.status == Status.MALFORMED:
             add(e.line, 'malformed-status', f'{e.n}: {e.fields.get("Status", "no Status")}')
         if e.n not in head.entries or head.entries[e.n].status == Status.RECORDED:
-            # new or still recorded (P6): every link and every name resolves; an entry applied in HEAD is compared
+            # new or still recorded: every link and every name resolves; an entry applied in HEAD is compared
             # with HEAD's text only, since a later branch may delete a page it names
             body = '\n'.join(e.body)
             for l in scan_links(body):
                 # a pinned link resolves at its pin (links-check's); a link to a page deleted on the branch was written
-                # while the page existed, and the entry's text never changes (P5)
+                # while the page existed, and the entry's text never changes
                 if l.pin is None and vault.target_of(l.dest) is None and link_file(l.dest) not in gone:
                     add(e.line + 1 + body.count('\n', 0, l.start), 'dead-link', f'{e.n}: {l.markdown()}')
             for name in plain_names(e.fields.get('Affected', '')):
@@ -1063,7 +1063,7 @@ class Inputs:
 
 
 def git_inputs(repo, docs):
-    """Every git read of the tool (P4): the merge-base, the log at HEAD and at the merge-base, the log at every
+    """Every git read of the tool: the merge-base, the log at HEAD and at the merge-base, the log at every
     commit of main up to the merge-base that changed it (what main trimmed: main_log), and the guarded pages that
     differ from the merge-base (tracked: git diff against the working tree; untracked: ls-files --others), the
     globs of `paths.protected` as git's pathspecs (none: no page is guarded, git is not asked).
@@ -1250,7 +1250,7 @@ def _split(value):
 
 
 def deleted(changes):
-    """The guarded pages of changes deleted on the branch (a name may still reach them, P5)."""
+    """The guarded pages of changes deleted on the branch (a name may still reach them)."""
     return frozenset(p for p, (_, n) in changes.items() if n is None)
 
 

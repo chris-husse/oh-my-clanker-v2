@@ -1,5 +1,4 @@
-"""Tests of omc/tools/terminals.py, the terminal title adapters (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "2. The OSC 0 title"):
+"""Tests of omc/tools/terminals.py, the terminal title adapters:
 omc 0.1.54's `tests/unit/test_terminals.py`, every case and expected byte kept, rewritten to unittest. Run from the
 repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_terminals.py"""

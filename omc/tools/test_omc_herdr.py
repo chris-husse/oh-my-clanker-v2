@@ -1,5 +1,4 @@
-"""Tests of omc/tools/herdr.py, the herdr sidebar's OSC 7 report and its SessionStart hook (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "4. The herdr sidebar"):
+"""Tests of omc/tools/herdr.py, the herdr sidebar's OSC 7 report and its SessionStart hook:
 omc 0.1.54's `tests/unit/test_herdr.py`, every case and expected byte kept, rewritten to unittest; omc's
 `run_internal(["herdr-cwd", …])` is the module's own `main([…])`. Each case gets a temporary `dev/pts/7` in place of
 `/dev`, and a stub `ps` alone on `PATH` that logs its argv and prints the line the case gives; no real tty is

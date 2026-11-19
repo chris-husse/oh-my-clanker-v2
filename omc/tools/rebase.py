@@ -1,4 +1,4 @@
-"""`just omc rebase [--squash]` and `just omc impact [--done]` (the record's "The tools", "Where a skill is", D18):
+"""`just omc rebase [--squash]` and `just omc impact [--done]` :
 squash the branch when asked, rebase it onto `origin/<base>`, and keep the old merge-base in the mark
 `.cache/omc/impact` until its impact reading is done. The mark is written before `git rebase` starts and never
 overwritten, so a session that ends at a paused rebase, or a second rebase before the reading, keeps the oldest

@@ -1,5 +1,4 @@
-"""Tests of omc/tools/config.py, the pipeline's config (the record of 2026-11-18-omc-session-review-terminal-tab-names
-› "The models", "Going on by itself"). Run from the repository root:
+"""Tests of omc/tools/config.py, the pipeline's config. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_config.py
 The real omc/config.yaml is read in place; the refusals read a temporary root's omc/config.yaml."""
 import os

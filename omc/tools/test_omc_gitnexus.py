@@ -1,4 +1,4 @@
-"""Tests of omc/tools/gitnexus.py, `just omc gitnexus <verb>` (the record's "GitNexus" › "The wrapper"). Run from the
+"""Tests of omc/tools/gitnexus.py, `just omc gitnexus <verb>`. Run from the
 repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_gitnexus.py
 Every case runs the tool as a subprocess in a temporary repository (omc_fixtures.Repo) whose `[gitnexus]` names the

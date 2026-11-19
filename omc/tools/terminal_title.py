@@ -1,5 +1,4 @@
-"""Reusable title command for shell integrations (the record of 2026-11-18-omc-session-review-terminal-tab-names ›
-"The terminal and the notifications" › "2. The OSC 0 title"): `python3 -I <root>/omc/tools/terminal_title.py <title>`,
+"""Reusable title command for shell integrations: `python3 -I <root>/omc/tools/terminal_title.py <title>`,
 which replaces omc's `python -m omc.terminal_title`. A title with a Unicode `Cc` character is refused
 (`omc: invalid title: control characters are not allowed`, exit 1); otherwise `detect_terminal(env).set_title`, exit 0
 when the title was pinned or written, 1 on the iTerm2 fallback. Ported from omc 0.1.54's `src/omc/terminal_title.py`,

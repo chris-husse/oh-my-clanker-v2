@@ -1,6 +1,4 @@
-"""Tests of omc/tools/iterm2_title.py, the short-lived iTerm2 Python API worker (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "3. The iTerm2 API worker and
-the hooked fish path"): omc 0.1.54's `tests/unit/test_iterm2_title.py`, every case and expected byte kept, rewritten to
+"""Tests of omc/tools/iterm2_title.py, the short-lived iTerm2 Python API worker: omc 0.1.54's `tests/unit/test_iterm2_title.py`, every case and expected byte kept, rewritten to
 unittest. The `iterm2` package is faked as omc's test faked it (a module in `sys.modules`); `worker_argv` is the port's
 rewritten argv, built in terminals.py. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_iterm2_title.py"""

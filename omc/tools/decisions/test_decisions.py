@@ -15,7 +15,7 @@ from decision_log_fixtures import (FIXTURE, LOG_HEAD, STORY, T05, APPLIED, RECOR
                                    log_text, parse, config, config_text, PATHS)
 import omc_fixtures  # noqa: E402  (decision_log_fixtures put omc/tools on the path)
 
-OLD_HEAD = ('# Design decision log: screen reviews\n\n*Append-only. One section per screen review (`/review-screens`), each '
+OLD_HEAD = ('# Design decision log: screen reviews\n\n*Append-only. One section per screen review (`/review-design`), each '
             'entry a decided change and its reasoning.\nWritten only through `just decisions --log reviews/design-decision-log.md`.*\n')
 W2_LINK = '[W2](../stories/worker.md#W2%20—%20Begin%20the%20shift)'
 SCENE_LINK = '[shift.preparing](../screens/definitions/shift.preparing.md)'

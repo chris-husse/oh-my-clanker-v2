@@ -1,5 +1,4 @@
-"""herdr sidebar cwd reports (the record of 2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the
-notifications" › "4. The herdr sidebar"; omc's spec 2026-11-14).
+"""herdr sidebar cwd reports.
 
 Builds host-less OSC 7 sequences so herdr can show folder/branch in its sidebar. Run as the project's SessionStart
 hook, `python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py"` with the hook's JSON on stdin (omc's

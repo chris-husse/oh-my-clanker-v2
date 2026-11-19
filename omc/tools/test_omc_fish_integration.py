@@ -1,6 +1,4 @@
-"""Tests of omc/tools/fish_integration.py, `just omc shell-integration fish enable|disable|status|reconcile` (the
-record of 2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "3. The iTerm2 API
-worker and the hooked fish path"): the managed fish hook's lifecycle, owned by prefix, refusing foreign files, sparing
+"""Tests of omc/tools/fish_integration.py, `just omc shell-integration fish enable|disable|status|reconcile`: the managed fish hook's lifecycle, owned by prefix, refusing foreign files, sparing
 config.fish. omc 0.1.54's `tests/unit/test_fish_integration.py`, every case and expected byte kept, rewritten to
 unittest; the installed copy's expected bytes are the packaged hook's with the `set -g __omc_title_helper …` line below
 the ownership marker (`installed_hook()`), and the packaged hook lives in omc/tools, not in omc's `assets`. `HOME`,

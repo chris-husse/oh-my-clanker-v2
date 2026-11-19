@@ -1,4 +1,4 @@
-"""Tests of omc/tools/lint.py, `just omc lint` (the record's "The tools": lint checks names, not the flow, D9). Run from
+"""Tests of omc/tools/lint.py, `just omc lint` (lint checks names, not the flow). Run from
 the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_lint.py
 Each case writes a temporary root: a justfile with `check` that imports omc/omc.just with `decisions` and `omc`, `.claude/skills/record-decision`,

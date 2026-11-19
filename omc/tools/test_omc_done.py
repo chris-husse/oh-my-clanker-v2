@@ -1,5 +1,5 @@
 """Tests of omc/tools/done.py, `just omc gate passed | skip`, `reviewed [--record]` and `settled [--record]`: the
-records of the record's "Is it done: four records and one comparison" (D16, D23)
+records of "Is it done"
 and the comparison that says whether one holds for the tree of now. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_done.py
 Each case gets its own temporary repository from omc_fixtures' `Repo` (a bare origin.git and a work clone on
@@ -263,8 +263,8 @@ class DoneTest(unittest.TestCase):
     def test_the_newest_pass_that_holds_answers(self):
         old = self.repo.git('rev-parse', 'HEAD').strip()
         new = self.repo.commit(SHOT, 'png\n', 'shot')
-        self.pass_here(head=old, at='2026-11-17T10:00:00')
-        self.pass_here(head=new, at='2026-11-17T11:00:00')
+        self.pass_here(head=old, at='2026-01-07T10:00:00')
+        self.pass_here(head=new, at='2026-01-07T11:00:00')
         self.assertEqual(self.passed(), f'passed: run at {new[:8]}')
 
     # ------------------------------------------------------------------------------------------------------ a skip

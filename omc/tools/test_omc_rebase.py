@@ -1,5 +1,4 @@
-"""Tests of omc/tools/rebase.py, `just omc rebase [--squash]` and `just omc impact [--done]` (the record's "The
-tools", "Where a skill is", D18). Run from the repository root:
+"""Tests of omc/tools/rebase.py, `just omc rebase [--squash]` and `just omc impact [--done]`. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_rebase.py
 Each case gets its own temporary repository from omc_fixtures' `Repo` (a bare origin.git and a work clone on
 main, the caller's GIT_ variables removed and a private GIT_CONFIG_GLOBAL); the tool runs as a subprocess."""

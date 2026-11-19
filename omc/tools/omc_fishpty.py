@@ -1,6 +1,5 @@
 """Type commands at a real `fish -i` prompt under a PTY; prompts are counted via OMC_PROMPT_LOG. omc 0.1.54's
-`tests/unit/_fishpty.py` (the record of 2026-11-18-omc-session-review-terminal-tab-names › "Testing": `_fishpty.py` comes
-along as an omc/tools module), unchanged. Imported by the fish tests of omc/tools after they put this directory on the
+`tests/unit/_fishpty.py`, unchanged. Imported by the fish tests of omc/tools after they put this directory on the
 path; not a test of its own."""
 from __future__ import annotations
 

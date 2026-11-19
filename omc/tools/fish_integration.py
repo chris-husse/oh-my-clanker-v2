@@ -1,10 +1,8 @@
-"""The fish title hook, omc/tools/omc-title.fish, and its omc-owned copy in the user's fish conf.d (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "3. The iTerm2 API worker and
-the hooked fish path"): `just omc shell-integration fish enable|disable|status|reconcile`. Ported from omc 0.1.54's
+"""The fish title hook, omc/tools/omc-title.fish, and its omc-owned copy in the user's fish conf.d: `just omc shell-integration fish enable|disable|status|reconcile`. Ported from omc 0.1.54's
 `src/omc/fish_integration.py`: the same behavior and bytes (the conf.d path, the ownership marker, the symlink and
 foreign-file refusal, the atomic write, the opt-out file), but for the installed copy, which is the hook's bytes with
 `set -g __omc_title_helper just --justfile <checkout>/justfile omc` below the ownership line (`installed_hook`; omc
-installed the packaged bytes unchanged and its hook fell back to an `omc` on PATH, which apuntalo has not). The
+installed the packaged bytes unchanged and its hook fell back to an `omc` on PATH, which the project has not). The
 checkout is the one this file is in. The standard library only.
 """
 from __future__ import annotations

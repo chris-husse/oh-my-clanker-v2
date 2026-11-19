@@ -1,10 +1,9 @@
-"""Tests of omc/tools/shells.py, the launch shells (the record of 2026-11-18-omc-session-review-terminal-tab-names ›
-"The terminal and the notifications" › "1. The launch shell"): omc 0.1.54's `tests/unit/test_shells.py`, rewritten to
+"""Tests of omc/tools/shells.py, the launch shells: omc 0.1.54's `tests/unit/test_shells.py`, rewritten to
 unittest, `_inline_else` and every expected fish string kept byte for byte. Rewritten only: the hooked path's helper
 is `just --justfile <checkout>/justfile omc` (fish_integration.title_helper, where omc had `<its python> -m omc`), the
 title command `python3 -I <root>/omc/tools/terminal_title.py` (where omc had `python -m omc.terminal_title`), the
 startup argv `claude -n <slug> --model <model> '/brainstorm .cache/omc/brief.md'` and the direnv case built by
-`shells.startup_argv` (omc built them in `session_plan`, which apuntalo's design.py replaces). `HOME` is a temporary
+`shells.startup_argv` (omc built them in `session_plan`, which design.py replaces). `HOME` is a temporary
 directory for the real bash sessions. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_shells.py"""
 import os

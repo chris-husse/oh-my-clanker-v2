@@ -1,5 +1,4 @@
-"""The count of a repeated design pass, `just omc pass <harden|consistency>` (the check-coverage record's "A repeated
-design pass: on Opus, material, three at most", decision 17, on the tiers of omc/config.yaml): the first pass of ▣
+"""The count of a repeated design pass, `just omc pass <harden|consistency>` (three at most, on the tiers of omc/config.yaml): the first pass of ▣
 harden runs on the role `harden` (the `max` tier, Fable once), every later one on `harden-repeat` (the `medium` tier);
 every pass of ▣ consistency on the orchestrator, counted all the same. The count is the tool's, not the session's, so that a restart or a
 compaction cannot reset it: `.cache/omc/passes.json`, `{"<branch>": {"<record>": {"harden": n, "consistency": n}}}`,

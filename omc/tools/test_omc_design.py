@@ -1,5 +1,4 @@
-"""Tests of omc/tools/design.py, `just design <brief-or-text>` (the record's "`just design`", D3; the record of
-2026-11-18 › "`just design`, before the session", D8, D15). Run from the repository root:
+"""Tests of omc/tools/design.py, `just design <brief-or-text>`. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_design.py
 Each case gets its own temporary repository from omc_fixtures' `Repo` (a bare origin.git and a work clone on
 main, the primary checkout, the caller's GIT_ variables removed and a private GIT_CONFIG_GLOBAL), pinned to the fake

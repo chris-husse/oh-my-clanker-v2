@@ -1,6 +1,5 @@
-"""The port's stand-in for omc's `ToolContext`, `errors` and `fsutil` (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "Testing": the ported modules take a small stand-in for
-`ToolContext` (env, home, `run_bounded`), `errors` and `fsutil`). `Ctx(env, home, run_bounded)` is omc 0.1.54's
+"""The port's stand-in for omc's `ToolContext`, `errors` and `fsutil`: the ported modules take a small stand-in for
+`ToolContext` (env, home, `run_bounded`), `errors` and `fsutil`. `Ctx(env, home, run_bounded)` is omc 0.1.54's
 `src/omc/toolctx.py:48-155` cut to what the ported modules use: the environment, omc's home (`$OMC_HOME`, else
 `~/.omc`) and the bounded run, its child's environment the context's own (omc added the uv and GitNexus variables,
 which no ported module reads). `OmcError` and `Refusal` are `errors.py`'s, `write_atomic` is `fsutil.py`'s. The

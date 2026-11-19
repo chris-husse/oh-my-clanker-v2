@@ -1,11 +1,9 @@
-"""Native notification settings for omc-launched sessions (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "6. The notification
-channel"). `wire_worktree(CLAUDE, <worktree>, True)`, called by the launch after the worktree is cut and before the
+"""Native notification settings for omc-launched sessions. `wire_worktree(CLAUDE, <worktree>, True)`, called by the launch after the worktree is cut and before the
 exec, merges `{"preferredNotifChannel": "auto"}` into the worktree's `.claude/settings.local.json` and strips the hooks
 whose command is exactly `omc internal notify --provider claude` from `Notification` and `Stop`; invalid JSON is
 refused with a warning, the write is atomic, the launch is never blocked. Ported from omc 0.1.54's `src/omc/notify.py`;
 `CLAUDE` stands in for omc's claude provider (`providers/claude.py:160-167`, its `name` and `notification_setup`),
-the one provider apuntalo launches. The standard library only."""
+the one provider the pipeline launches. The standard library only."""
 from __future__ import annotations
 
 import json

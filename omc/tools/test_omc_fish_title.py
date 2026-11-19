@@ -1,6 +1,4 @@
-"""Exercise the generated fish launch command in a real shell and repository (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "1. The launch shell" and
-"3. The iTerm2 API worker and the hooked fish path"): omc 0.1.54's `tests/unit/test_fish_title.py`, rewritten to
+"""Exercise the generated fish launch command in a real shell and repository: omc 0.1.54's `tests/unit/test_fish_title.py`, rewritten to
 unittest, every case and expected line kept. Rewritten only: the hooked path's helper, omc's `sys.executable -m omc`
 patched to a recorder, is `shells.title_helper` patched to a recorder that takes `title apply <file>`; the conf.d copy
 is the installed form (fish_integration.installed_hook) with the stub `omc` as its helper, which must never run.

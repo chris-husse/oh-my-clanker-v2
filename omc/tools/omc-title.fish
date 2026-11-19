@@ -1,6 +1,5 @@
 # omc-managed fish title integration v2
-# Pins this iTerm2 tab's title to the current Git branch (the record of
-# 2026-11-18-omc-session-review-terminal-tab-names, "3. The iTerm2 API worker and the hooked fish path").
+# Pins this iTerm2 tab's title to the current Git branch.
 # Provisioned by `just omc shell-integration fish`, removed by its `disable`. The first
 # line is omc's ownership marker: keep it, or omc refuses to manage this file.
 # fish 3.7 syntax (Ubuntu CI); the prompt never waits on Python.

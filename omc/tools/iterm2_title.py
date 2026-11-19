@@ -1,6 +1,4 @@
-"""Short-lived iTerm2 Python API worker for an explicitly identified session (the record of
-2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the notifications" › "3. The iTerm2 API worker and
-the hooked fish path"). Ported from omc 0.1.54's `src/omc/iterm2_title.py`: the same behavior and bytes, the module
+"""Short-lived iTerm2 Python API worker for an explicitly identified session. Ported from omc 0.1.54's `src/omc/iterm2_title.py`: the same behavior and bytes, the module
 path rewritten (its argv, `worker_argv`, is built in terminals.py, which title.py shares). `iterm2` is the one
 package of the port that is not standard library (`pyproject.toml`, macOS only): the worker runs through the project's
 `uv` interpreter in its own process, so a missing package is one more failure, which falls back to OSC 0.

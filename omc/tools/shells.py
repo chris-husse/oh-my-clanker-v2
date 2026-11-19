@@ -1,5 +1,4 @@
-"""The launch shells (the record of 2026-11-18-omc-session-review-terminal-tab-names › "The terminal and the
-notifications" › "1. The launch shell"): `design.py` ends in `Shell.exec_interactive`, `os.chdir` to the worktree,
+"""The launch shells: `design.py` ends in `Shell.exec_interactive`, `os.chdir` to the worktree,
 then `execvp` of an interactive shell chosen by `$SHELL`'s basename (fish, zsh, bash, then sh), which runs Claude as
 its startup command; when Claude exits the owner is in that shell in the worktree, and when the shell exits the herdr
 exit report fires. Ported from omc 0.1.54's `src/omc/shells/{base,registry,fish,zsh,bash}.py` in one module, the same

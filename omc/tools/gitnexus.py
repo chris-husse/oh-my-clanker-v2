@@ -1,5 +1,4 @@
-"""GitNexus for the omc/ pipeline, behind `just omc gitnexus <verb>` (the record of 2026-11-18 › "GitNexus" › "The
-wrapper", D11): the fork's checkout, its build and its embedding runtime under `~/.omc/tools/gitnexus`, outside every
+"""GitNexus for the omc/ pipeline, behind `just omc gitnexus <verb>`: the fork's checkout, its build and its embedding runtime under `~/.omc/tools/gitnexus`, outside every
 checkout and shared by them, at the commit `gitnexus` of omc/config.yaml pins. The mechanisms are the old CLI's
 (oh-my-clanker 2ce00cd, src/omc/gitnexus.py: `ensure_gitnexus`, `_clone_if_missing`, `_build`, `ensure_embeddings`,
 `_embeddings_ready`; src/omc/toolctx.py: `gitnexus_env`); its omc-specific plumbing is not kept. `refresh` keeps the
