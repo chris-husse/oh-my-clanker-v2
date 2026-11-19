@@ -4,6 +4,7 @@ install/install.py, so the script's v2 is that repository) and a temporary proje
 variables removed and a private GIT_CONFIG_GLOBAL; the script runs with `--no-launch`. Two cases read the real v2."""
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -478,6 +479,37 @@ class RealV2(Case):
         self.assertEqual(set(os.listdir(skills)), expected)
         for name in expected:
             self.assertTrue(os.path.isfile(os.path.join(skills, name, 'SKILL.md')), name)
+
+    def odd_project(self):
+        """A project whose path holds a space, a double quote and a `$`, installed through v2's own `just install`
+        (its justfile's quoting under test too) from a temporary v2 that commits the working tree's tracked omc/, and
+        committed."""
+        real = os.path.join(os.path.dirname(self.project), 'real-v2')
+        self.git(real, 'init', '-q', real, cwd=os.path.dirname(real))
+        for rel in self.git(REPO, 'ls-files', 'omc', 'install/install.py', 'justfile').splitlines():
+            if os.path.isfile(os.path.join(REPO, rel)):
+                os.makedirs(os.path.dirname(os.path.join(real, rel)), exist_ok=True)
+                shutil.copy2(os.path.join(REPO, rel), os.path.join(real, rel))
+        self.commit(real, 'the working tree')
+        odd = os.path.join(os.path.dirname(self.project), 'pro "ject $x')
+        self.git(odd, 'init', '-q', odd, cwd=os.path.dirname(odd))
+        self.commit(odd, 'start')
+        r = subprocess.run(('just', '--justfile', os.path.join(real, 'justfile'), '--working-directory', real,
+                            'install', odd, '--no-launch'), env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(odd, 'omc', 'VERSION')))
+        self.commit(odd, 'omc installed')
+        return odd
+
+    @unittest.skipUnless(shutil.which('just') and shutil.which('uv'), 'just or uv is not installed')
+    def test_recipes_run_in_a_path_with_a_space_quote_and_dollar(self):
+        odd = self.odd_project()
+        r = subprocess.run(('just', 'omc', 'handoff'), cwd=odd, env=self.env, capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, 'continue\n'), r.stderr)
+        # design's --origin is the invocation directory, one word, unevaluated: as `just -n` prints the line
+        r = subprocess.run(('just', '-n', 'design', 'x'), cwd=odd, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f'--origin={odd}', shlex.split(r.stderr.strip().splitlines()[-1]))
 
 
 if __name__ == '__main__':

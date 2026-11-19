@@ -1,5 +1,5 @@
 # oh-my-clanker v2's own recipes; omc/ is what projects receive.
-py := "UV_PROJECT_ENVIRONMENT=" + justfile_directory() + "/.cache/venv uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache"
+py := "UV_PROJECT_ENVIRONMENT=" + quote(justfile_directory() / ".cache/venv") + " uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache"
 
 # Every Python test script of omc/ and install/, one after the other; all run, and it fails when any is red.
 test:
@@ -15,4 +15,4 @@ test:
 # Install omc/ into a project (the top of a clean git work tree), or update it there by a three-way merge from the commit in its omc/VERSION, then start `claude /oh-my-clanker` in it; [--no-launch]
 [positional-arguments]
 install PROJECT *ARGS:
-    @shift; {{py}} install/install.py "{{join(invocation_directory(), PROJECT)}}" "$@"
+    @shift; {{py}} install/install.py {{quote(join(invocation_directory(), PROJECT))}} "$@"

@@ -1,7 +1,7 @@
 # omc's recipes, imported by the project's justfile (`import 'omc/omc.just'`); the project's own recipes stay there.
 # Every Python tool runs in the uv project omc/ (omc/pyproject.toml and omc/uv.lock), its environment in the project's
 # .cache/venv; `--frozen` installs exactly the lock and never resolves
-omc_py := "UV_PROJECT_ENVIRONMENT=" + justfile_directory() + "/.cache/venv uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache"
+omc_py := "UV_PROJECT_ENVIRONMENT=" + quote(justfile_directory() / ".cache/venv") + " uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache"
 
 # The omc/ pipeline's tool, its config omc/config.yaml: enter, record, plan, git, rebase, impact, gate, reviewed, settled, models, handoff, lint, gitnexus, title, shell-integration (--help)
 [no-exit-message]
@@ -13,7 +13,7 @@ omc_py := "UV_PROJECT_ENVIRONMENT=" + justfile_directory() + "/.cache/venv uv ru
 [no-exit-message]
 [positional-arguments]
 @design *ARGS:
-    {{omc_py}} omc/tools/design.py "--origin={{invocation_directory()}}" "$@"
+    {{omc_py}} omc/tools/design.py {{quote("--origin=" + invocation_directory())}} "$@"
 
 # The decision log's tool (omc/tools/decisions/FORMAT.md), the log at paths.decision_log: add-decision, apply-decision, update, remove, show, list, pending, guard, trim, renumber, check (--help)
 [positional-arguments]
