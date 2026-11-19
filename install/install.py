@@ -20,8 +20,8 @@ working tree, never omc/VERSION or omc/bin/).
   hook runs the same command); the root .gitignore ignores .cache/ (appended unless git ignores it already). Each is
   left alone when already so, so a second run is a no-op.
 - Last, `.cache/omc/install-report` (overwritten each run) holds `mode: fresh|update`, `from: <base sha or ->`,
-  `to: <v2 sha>`, one line each, then every `CONFLICT …` and `KEPT …` line printed, as printed: what
-  `/oh-my-clanker` reads, since it cannot see this output.
+  `to: <v2 sha>`, `v2: <this v2's absolute path>`, one line each, then every `CONFLICT …` and `KEPT …` line printed,
+  as printed: what `/oh-my-clanker` reads, since it cannot see this output.
 - Then `claude /oh-my-clanker` in the project (replacing this process), unless `--no-launch`.
 Exit 0 when done, 1 when an update left conflicts (VERSION still moves; the skill resolves them), 2 when refused.
 The standard library only."""
@@ -324,7 +324,7 @@ def install(project):
             raise Refused(f"the project's {own[name]} defines the recipe '{name}', which omc/omc.just defines too")
     settings = merged_settings(read_settings(project))
 
-    report = [f'mode: {"update" if base else "fresh"}', f'from: {base or "-"}', f'to: {head}']
+    report = [f'mode: {"update" if base else "fresh"}', f'from: {base or "-"}', f'to: {head}', f'v2: {V2}']
 
     def say(line):
         print(line)

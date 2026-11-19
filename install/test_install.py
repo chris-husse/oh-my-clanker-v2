@@ -317,7 +317,7 @@ class Ignore(Case):
         head = self.git(self.v2, 'rev-parse', 'HEAD').strip()
         r = self.install()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.read('.cache/omc/install-report'), f'mode: fresh\nfrom: -\nto: {head}\n')
+        self.assertEqual(self.read('.cache/omc/install-report'), f'mode: fresh\nfrom: -\nto: {head}\nv2: {self.v2}\n')
         self.assertEqual(self.status().count('install-report'), 0, self.status())
 
     def test_a_gate_log_leaves_the_tree_clean(self):
@@ -400,7 +400,7 @@ class Update(Case):
         self.assertEqual(sorted(printed), ['CONFLICT omc/tools/notes.txt',
                                            'KEPT omc/tools/a.txt (deleted here, changed in omc)'])
         self.assertEqual(self.read('.cache/omc/install-report').splitlines(),
-                         ['mode: update', f'from: {self.sha1}', f'to: {sha2}', *printed])
+                         ['mode: update', f'from: {self.sha1}', f'to: {sha2}', f'v2: {self.v2}', *printed])
 
     def deleted_explain(self):
         self.installed()
