@@ -279,6 +279,46 @@ class Fresh(Case):
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/tools/untracked.txt')))
 
 
+class Ignore(Case):
+    """omc's gate logs, pass records and venv live under the project's .cache/, which the project must ignore."""
+
+    def test_fresh_adds_cache_to_gitignore(self):
+        self.assertEqual(self.install().returncode, 0)
+        self.assertEqual(self.read('.gitignore'), '.cache/\n')
+
+    def test_existing_cache_line_not_duplicated(self):
+        self.write(self.project, '.gitignore', 'build/\n.cache/\n')
+        self.commit(self.project, 'ignores')
+        self.assertEqual(self.install().returncode, 0)
+        self.assertEqual(self.read('.gitignore'), 'build/\n.cache/\n')
+
+    def test_existing_rooted_pattern_respected(self):
+        self.write(self.project, '.gitignore', '/.cache')
+        self.commit(self.project, 'ignores')
+        self.assertEqual(self.install().returncode, 0)
+        self.assertEqual(self.read('.gitignore'), '/.cache')
+
+    def test_appends_after_a_missing_trailing_newline(self):
+        self.write(self.project, '.gitignore', 'build/')
+        self.commit(self.project, 'ignores')
+        self.assertEqual(self.install().returncode, 0)
+        self.assertEqual(self.read('.gitignore'), 'build/\n.cache/\n')
+
+    def test_update_adds_it_too(self):
+        self.installed()
+        self.write(self.project, '.gitignore', 'build/\n')
+        self.commit(self.project, 'dropped .cache/')
+        self.v2_commit({'omc/tools/a.txt': 'A\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.read('.gitignore'), 'build/\n.cache/\n')
+
+    def test_a_gate_log_leaves_the_tree_clean(self):
+        self.installed()
+        self.write(self.project, '.cache/omc/gates/check.log', 'passed\n')
+        self.assertEqual(self.status(), '')
+
+
 class Update(Case):
 
     def test_update_clean_merge(self):

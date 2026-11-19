@@ -17,7 +17,8 @@ working tree, never omc/VERSION or omc/bin/).
   when the project has the skill's SKILL.md; an update links only a skill new since the base, so a skill or link the
   project deleted stays deleted, listed `KEPT .claude/skills/<name> (deleted here)`; the justfile imports
   omc/omc.just (created when missing); .claude/settings.json holds omc's two SessionStart hooks (added only when no
-  hook runs the same command). Each is left alone when already so, so a second run is a no-op.
+  hook runs the same command); the root .gitignore ignores .cache/ (appended unless git ignores it already). Each is
+  left alone when already so, so a second run is a no-op.
 - Then `claude /oh-my-clanker` in the project (replacing this process), unless `--no-launch`.
 Exit 0 when done, 1 when an update left conflicts (VERSION still moves; the skill resolves them), 2 when refused.
 The standard library only."""
@@ -265,6 +266,20 @@ def update(project, base, head, B, T, content):
     return conflicts
 
 
+def ignore_cache(project):
+    """Appends `.cache/` to the project's root .gitignore (created when missing) unless git already ignores it: omc's
+    gate logs, pass records and venv live there, and a tree they dirty holds no gate pass."""
+    if subprocess.run(('git', 'check-ignore', '-q', '.cache/x'), cwd=project, capture_output=True).returncode == 0:
+        return
+    path = os.path.join(project, '.gitignore')
+    text = ''
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text + ('\n' if text and not text.endswith('\n') else '') + '.cache/\n')
+
+
 def install(project):
     """Installs or updates omc/ in [project]; the paths an update left in conflict. Raises Refused before writing."""
     project = os.path.abspath(project)
@@ -351,6 +366,8 @@ def install(project):
         with open(os.path.join(project, SETTINGS), 'w', encoding='utf-8') as f:
             json.dump(settings, f, indent=2)
             f.write('\n')
+
+    ignore_cache(project)
 
     if base is None:
         print(f'installed omc {head[:7]} into {project}')
