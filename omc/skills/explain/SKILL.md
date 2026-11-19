@@ -15,25 +15,20 @@ build or a test. An empty question, typed by the owner: ask what to explain.
 
 Where this project's truth lives. Read in this order; an earlier source wins when two disagree:
 
-1. `docs/design/T01-…md` … `T20-…md`: the project's main source of truth, one file per theme. Every design rule in
-   force (`## T13`, `### T13.2`), each with a stable id (`R13.2-4`) and its sources. A rule is business logic only;
-   the screen pages hold the UI. The rules win over every page below; a page that says otherwise lags them.
-   `docs/design/README.md` indexes the themes and the stories. How a rule changed is in git history (the theme files'
-   log), as are the old ruling numbers (`9.18`) in a rule's sources.
-2. `docs/index.md` and `docs/LINKS.md`: the overview and how every document links (story ids like W16, rule
-   references like `T15.2@5e63`, scene ids).
-3. `docs/architecture/`: the technical design (README first: data model, API, server, app, protocol, the object
-   pages under `objects/`). Its open questions against the rules are in
-   `docs/reviews/2026-11-09-technical-design-open-items.md`.
-4. `docs/stories/`: one file per actor (worker, intake, payout, supervisor, owner, frame): the situation, the goal
-   and why; each story's `Rules` line names the subthemes holding its details.
-5. `docs/tools/`: the tools' own pages.
-6. `docs/screens/*.md` (FORMAT, style, actions), then `docs/screens/components/` and `docs/screens/views/`.
+1. The theme files (`paths.themes` of `omc/config.yaml`), where the project has them: its main source of truth, one file
+   per theme. Every design rule in force (`## T13`, `### T13.2`), each with a stable id (`R13.2-4`) and its sources. The
+   rules win over every page below; a page that says otherwise lags them. How a rule changed is in git history (the
+   theme files' log).
+2. The protected documents (`paths.protected`): the project's design documents, an index or README of them first where
+   they have one. The stories among them (`stories/*.md` under the top folder of `paths.decision_log`, the vault) give
+   the situation, the goal and why; each story's `Rules` line names the subthemes holding its details. `LINKS.md` at the
+   top of the vault, where the project keeps one, says how every document links.
+3. The project's own `AGENTS.md` (or `CLAUDE.md`) and `README`: its conventions and layout.
 
-Not part of the map for now: the screen pages (`docs/screens/definitions/`), the shots, the other files under
-`docs/reviews/`, `docs/superpowers/`.
+Each entry the project leaves empty is skipped. Not part of the map: the screenshots (`paths.screenshots`), the question
+files (`paths.questions`), the specs and plans (`paths.specs`, `paths.plans`).
 
-Code: `src/app` follows the pages and never leads; `src/tools/` holds the tools, `.claude/skills/` the skills.
+Code: it follows the documents and never leads; `omc/` holds the pipeline and its tools, `.claude/skills/` the skills.
 
 The map says where to look; it does not replace what the tree says.
 

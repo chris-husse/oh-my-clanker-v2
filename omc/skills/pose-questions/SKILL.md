@@ -5,38 +5,40 @@ description: "Take the open questions of question files to the owner: the agreei
 
 # Pose the questions
 
-The questions a run collected through `/answer-doubt` reach the owner here. Every open question of the question files
-is collected, similar ones merged, and asked in one process: the agreeing ones five at a time, each shown with the
-answer picked for it, then the rest one by one, the picked answer shown even where it was uncertain. Every ruling is
-recorded at once through `/record-decision`, and the gaps it leaves are asked while the owner still has the context.
-The binding description is `docs/superpowers/specs/2026-11-12-guard-docs-through-decision-log-design.md` (sections 7
-and 8); the question file's form is `src/tools/decision-log/FORMAT.md` ("# The question file").
+The questions a run collected through `/answer-doubt` reach the owner here. Every open question of the question files is
+collected, similar ones merged, and asked in one process: the agreeing ones five at a time, each shown with the answer
+picked for it, then the rest one by one, the picked answer shown even where it was uncertain. Every ruling is recorded
+at once through `/record-decision`, and the gaps it leaves are asked while the owner still has the context. The question
+file's form is `omc/tools/decisions/FORMAT.md` ("# The question file").
 
-It runs as step 2 of `/review-decisions` (when that runs: the root `AGENTS.md`), from `/design`'s `integrity` (a
-`questions` line of its check), or on the owner's word; never on your own initiative. Its input is the question files to pose, `/pose-questions <question file>…`; with none named, every
-question file of `docs/reviews/` that holds an open question. It edits no guarded page. It writes only the question
-files' `**Status.**` lines and `**Differs.**` lines, and the log only through `/record-decision`. It commits nothing:
-the question files and the log are the caller's to commit (`/review-decisions` step 2 commits the question files and the
-log once this skill ends; `/design` commits them with the design).
+It runs as step 2 of `/review-decisions`, from `/design`'s `integrity` (a `questions` line of its check), or on the
+owner's word; never on your own initiative. Its input is the question files to pose, `/pose-questions <question file>…`;
+with none named, every question file of `paths.questions` (of `omc/config.yaml`) that holds an open question. It edits
+no protected document. It writes only the question files' `**Status.**` lines and `**Differs.**` lines, and the log only
+through `/record-decision`. It commits nothing: the question files and the log are the caller's to commit
+(`/review-decisions` step 2 commits the question files and the log once this skill ends; `/design` commits them with the
+design).
 
-**Shell.** Variables do not survive between commands: begin every command with
-`ROOT=$(git rev-parse --show-toplevel)` and run it in a subshell, `(cd "$ROOT" && …)`.
+**Shell.** Variables do not survive between commands: begin every command with `ROOT=$(git rev-parse --show-toplevel)`
+and run it in a subshell, `(cd "$ROOT" && …)`; the configured paths are written out in each command: `<questions>` is
+the folder `paths.questions` (ending with `/`), `<themes>…` the theme files `paths.themes` matches (none: that search is
+left out).
 
-**Talking to the owner.** Every message opens with the progress line of step 3, counted from the files just before it
-is written, never carried over from an earlier message. Every question shows what each option concretely produces,
-never a bare label. A long message that asks questions ends with every question repeated as a numbered list, same
-numbers, one line each with the recommended default. Inside this work an "ok" means continue: record what it accepts
-and go straight on to the next batch or question; never stop between batches or questions to report. Use the owner's
-vocabulary (the theme files' words, AGENTS.md): "the log", "an entry", "recorded", "applied", "the guarded pages", "a
-question file", "a review file"; never a coined compression. Never make the owner repeat a comment: what he said once
-holds for every question it answers, with every clause.
+**Talking to the owner.** Every message opens with the progress line of step 3, counted from the files just before it is
+written, never carried over from an earlier message. Every question shows what each option concretely produces, never a
+bare label. A long message that asks questions ends with every question repeated as a numbered list, same numbers, one
+line each with the recommended default. Inside this work an "ok" means continue: record what it accepts and go straight
+on to the next batch or question; never stop between batches or questions to report. Use the owner's vocabulary (the
+theme files' words): "the log", "an entry", "recorded", "applied", "the protected documents", "a question file", "a
+review file"; never a coined compression. Never make the owner repeat a comment: what they said once holds for every
+question it answers, with every clause.
 
 ## 1. Collect and merge
 
 Find the question files and their open questions:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions pending; grep -l '^# Questions: ' docs/reviews/*.md)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions pending; grep -l '^# Questions: ' <questions>*.md)
 ```
 
 Read each question file named (or, with none named, each one `pending` lists) whole. Every block whose
@@ -53,16 +55,14 @@ questions disagree in their `**Subagent.**` line or in their `**Picked.**` answe
 Every batch entry, question and follow-up passes these checks each time, just before the message is written:
 
 - **The owner's own words.** Check it against the owner's words in the log's entries (`just decisions list`, then
-  `just decisions show <n>`: their `Context` and `Decision` hold his words) and in the question files' earlier
+  `just decisions show <n>`: their `Context` and `Decision` hold their words) and in the question files' earlier
   answers. Strike every clause an agent or a lagging page added; never carry a ruling's scope wider or narrower than
-  he said it. An agreeing question that would contradict a recorded entry goes one by one, with that entry quoted.
-- **Already answered.** Search the old rulings before asking: the rules (`grep -n '<word>' docs/design/T*.md`; a
-  rule's sources line names `owner <date>` for his ruling), the log's entries, the answered questions of the other
-  question files (`grep -n '<word>' docs/reviews/*.md`). A question the docs answer is not asked: its status becomes
-  `answered`, and a page that lags the rule is an `Automated` entry through `/record-decision --automated`. Never ask
-  again what the owner ruled as fundamental (for example: a supervisor is a worker; each person edits only their own
-  shift; a supervisor answers for everyone beneath her; only a registered transfer settles at once; nothing is
-  accepted for a closed shift).
+  they said it. An agreeing question that would contradict a recorded entry goes one by one, with that entry quoted.
+- **Already answered.** Search the old rulings before asking: the rules (`grep -n '<word>' <themes>…`; a rule's sources
+  line names `owner <date>` for their ruling), the log's entries, the answered questions of the other question files
+  (`grep -n '<word>' <questions>*.md`). A question the docs answer is not asked: its status becomes `answered`, and a
+  page that lags the rule is an `Automated` entry through `/record-decision --automated`. Never ask again what the owner
+  ruled as fundamental (for example: each person edits only their own records; nothing is accepted for a closed period).
 - **The real question.** A case only a bug, a stale phone or an app on another version can cause is asked as the
   design question behind it (what the server does with an old app's call, say), or settled as `answered` when a rule
   covers it.
@@ -126,10 +126,10 @@ Read the reply against the batch just shown, never guessing:
 - **A number named wrong** goes to the one-by-one list, asked in step 6 after every batch, never in the next message.
   When the rejection carries a question or an objection ("What?", "that makes no sense"), answer it in the next
   message in a few sentences with the docs' evidence behind the picked answer; the question goes one by one all the
-  same, and only a definite ruling in his own words is recorded from it.
+  same, and only a definite ruling in their own words is recorded from it.
 - **A doubt** about one entry ("not sure about 3") sends it one by one.
 - **An amendment** ("2, but only for the supervisor") sends that entry one by one, the amendment carried into its
-  message as his words, so he never repeats it; the rest of the reply is read as usual.
+  message as their words, so they never repeats it; the rest of the reply is read as usual.
 - **A question about an entry** ("what does 3 change?") is answered, then the same batch is shown again: nothing is
   recorded from that reply, and it does not count as unclear.
 - **An unclear reply**: a number or id that names nothing in the batch, or "ok" next to numbers without saying which
@@ -160,9 +160,9 @@ when follow-ups are asked with it.
 **Progress: 7 of 12 answered. Ahead: 0 agreeing (0 batches), 5 one by one.**
 
 **Question 1 of 5: Q4 A receipt photo added after the expense**
-Where: implement, task 4, `src/packages/domain/lib/bodies/shift.dart` (`attachExpensePhoto`); acted on: yes, (1).
+Where: implement, task 4, `app/expenses.py` (`attach_expense_photo`); acted on: yes, (1).
 
-<the situation, what the pages say now: `docs/design/T09-….md`, "T9.3 …": "…">
+<the situation, what the pages say now: `<theme file>`, "T9.3 …": "…">
 
 What does an expense row show once its missing receipt photo is added later in the shift?
 
@@ -176,27 +176,27 @@ Recommendation: (1), because …
 
 A question the owner asks back is answered, then the same question is shown again under the same number. An "ok"
 accepts the recommendation. An answer that leaves the choice open on purpose ("later") keeps the question `open`
-(`pending` lists it, and the run's end names it); an answer readable two ways is asked once more while he has the
+(`pending` lists it, and the run's end names it); an answer readable two ways is asked once more while they have the
 context. Never guess.
 
 ## 7. After each answer
 
 - **A ruling** (an accepted batch entry, an answer, an "ok"): `/record-decision` with the ruling in the owner's words
-  and every clause of them, or the picked option he confirmed; the question's situation as the context; `Automated`
-  false; `Source` the question's heading, `reviews/<question file>.md#Q<k> <title>` (the first question's, for a
-  merged item); the best guess of `Affected` from its `Where` and `Picked`. The question's status becomes `decision
-  <n>`; `/record-decision` writes it for the question it names, and you write it for every other question of a
-  merged item.
+  and every clause of them, or the picked option they confirmed; the question's situation as the context; `Automated`
+  false; `Source` the question's heading, `<question file>#Q<k> <title>` (its path under the vault, the top folder of
+  `paths.decision_log`) (the first question's, for a merged item); the best guess of `Affected` from its `Where` and
+  `Picked`. The question's status becomes `decision <n>`; `/record-decision` writes it for the question it names, and
+  you write it for every other question of a merged item.
 - **"The docs already say so"**: the status becomes `answered`, and an `Automated` entry is recorded only when a page
   lagged (`/record-decision --automated`, which then writes `decision <n>`).
-- **It differs from what was acted on**: when the question says `**Acted on.** yes` and the ruling is not its
-  `Picked` answer, add `**Differs.** <what the code and scenarios did>` under its `**Status.**` line, so the
-  follow-through revisits them.
+- **It differs from what was acted on**: when the question says `**Acted on.** yes` and the ruling is not its `Picked`
+  answer, add `**Differs.** <what the code and tests did>` under its `**Status.**` line, so the follow-through revisits
+  them.
 
 Edit each line with the Edit tool on its own block (every block has a `**Status.**` line, so never a replacement
 across the file); touch nothing else of the block.
 
-**The gaps, while the owner has the context.** Before the next question, work out what the guarded pages will need
+**The gaps, while the owner has the context.** Before the next question, work out what the protected documents will need
 that the answer does not say: when it happens, who does it, what it books, what a screen shows, the neighbouring case;
 a new rule the answer brings (a new task kind, a new tab, a new setting) gets its gaps the same way. Each gap goes
 through `/answer-doubt` (a) first: one the docs settle is not asked. What remains is asked at once, in the next
@@ -214,12 +214,12 @@ word, end with `Next: /review-decisions applies them (verify stays red until eve
 
 ## Never
 
-- Never record what the owner did not say: no clause an agent or a page added, no scope wider or narrower than his.
+- Never record what the owner did not say: no clause an agent or a page added, no scope wider or narrower than theirs.
 - Never ask a question the docs answer, or one the owner already ruled.
 - Never skip the progress line.
 - Never ask a one-by-one question while an agreeing question waits, and never guess an unclear reply.
 - Never make the owner repeat a comment; never stop between batches or questions to report.
-- Never edit a guarded page, write the log but through `/record-decision`, or change a question block beyond its
+- Never edit a protected document, write the log but through `/record-decision`, or change a question block beyond its
   `**Status.**` and `**Differs.**` lines.
 - Never run a `just decisions` subcommand FORMAT.md does not list; here only `pending`, `list` and `show`.
 - Never start this skill on your own, and never apply an entry: that is an apply task of the plan or `/review-decisions`

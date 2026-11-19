@@ -1,77 +1,74 @@
 ---
 name: review-decisions
-description: "Carry every pending decision through: trim the log, pose the run's open questions, apply every recorded entry in id order (one fresh agent and one commit each), append the record's missing rows, then the follow-through (scenarios, then code) until the gate is green: just check run from /implement or /audit, just verify run by hand. Runs at the end of /implement, from /audit's rebase (the impact reading) and its red decision checks, and on its own (the root AGENTS.md)."
+description: "Carry every pending decision through: trim the log, pose the run's open questions, apply every recorded entry in id order (one fresh agent and one commit each), append the record's missing rows, then the follow-through (links, then code) until the gate is green: /check run from /implement or /audit, /verify run by hand. Runs at the end of /implement, from /audit's rebase (the impact reading) and its red decision checks, and on its own."
 ---
 
 # Review the decisions
 
-Every ruling the owner gives is recorded in the log, `docs/reviews/design-decision-log.md`, the moment he gives it
+Every ruling the owner gives is recorded in the log (`paths.decision_log` of `omc/config.yaml`) the moment they give it
 (`/record-decision`); every question the AI could not settle from the docs waits in the run's question file
-(`/answer-doubt`). This skill carries all of it through: it trims what `main` already applied, takes the open
-questions to the owner, applies every recorded entry to the guarded pages, one fresh agent and one commit per entry,
-and then walks the follow-through: the scenarios follow the changed rules, the code follows the changed scenarios,
-until the gate is green: `just check` run from `/implement` or `/audit`, `just verify` run by hand (B18). The binding description
-is `docs/superpowers/specs/2026-11-16-defer-decision-application-to-implementation-design.md` (B16, B18, › "The
-record's decisions section, and the plan"), which supersedes D10 of the 2026-11-12 record, and
-`docs/superpowers/specs/2026-11-12-guard-docs-through-decision-log-design.md` for the rest (§3, §7, §8, §9; D6); the
-log, the entry and the question file are in `src/tools/decision-log/FORMAT.md`.
+(`/answer-doubt`). This skill carries all of it through: it trims what `main` already applied, takes the open questions
+to the owner, applies every recorded entry to the protected documents, one fresh agent and one commit per entry, and
+then walks the follow-through: the links follow the changed documents, the code follows the applied entries, until the
+gate is green: `/check` run from `/implement` or `/audit`, `/verify` run by hand. The log, the entry and the question
+file are in `omc/tools/decisions/FORMAT.md`.
 
-**Who runs it.** It runs at the end of `/implement` (its step `decisions`); from `/audit`'s `rebase`, after the
-impact reading (`omc/terminals/impact`); from a red `design-integrity-check` in `/audit`'s `verify` or before its push;
-and on its own, `/review-decisions`; the root `AGENTS.md` is the one list of when. **Nothing runs it before
-implementation** (the brainstorm, `/design`, its `harden`, a rebase while the branch changes nothing outside
-`docs/superpowers/` and `docs/reviews/`): there nothing builds or tests (B16), and the plan, not this skill, applies
-the record's entries. A run the owner asks for, typed or handed over on his word, is his, whenever he asks. "Run from
-`/implement` or `/audit`" means any of those callers but the owner's own `/review-decisions` (and `/review-design`'s
-or `/review-screens`' hand-over on his word): the caller says so when it sends work here, and a run the owner typed,
-or handed over on his word, is run by hand. Run from `/implement` or `/audit` it is part of that skill's work: its
-authorization covers it, and its next step comes after this report.
+**Who runs it.** It runs at the end of `/implement` (its step `decisions`); from `/audit`'s `rebase`, after the impact
+reading (`omc/terminals/impact`); from a red `design-integrity-check` in `/audit`'s `verify` or before its push; and on
+its own, `/review-decisions`. **Nothing runs it before implementation** (the brainstorm, `/design`, its `harden`, a
+rebase while the branch changes nothing outside `paths.specs`, `paths.plans`, the log and `paths.questions`): there
+nothing builds or tests, and the plan, not this skill, applies the record's entries. A run the owner asks for, typed or
+handed over on their word, is theirs, whenever they ask. "Run from `/implement` or `/audit`" means any of those callers
+but the owner's own `/review-decisions` (and `/review-design`'s hand-over on their word): the caller says so when it
+sends work here, and a run the owner typed, or handed over on their word, is run by hand. Run from `/implement` or
+`/audit` it is part of that skill's work: its authorization covers it, and its next step comes after this report.
 
 **Deferred or whole.** Run from `/implement` (its step `decisions`) or from `/audit` before its `verify` (`rebase` item
 5, `review` item 5), the run is **deferred**: it poses no question, since the run is autonomous from `/design` on and
-the open questions wait for `/audit` › `verify`, where the owner is anyway (O3 of
-`docs/superpowers/specs/2026-11-18-omc-session-review-terminal-tab-names-design.md`). Step 2 is skipped, an apply
-agent's doubt stays open in the question file (step 3), and the run ends with its deferred questions open (step 4 (e)).
-The caller says `deferred` when it sends work here. Run from `/audit`'s `verify` on (▣ verify's `integrity` outcome,
-`push`, the option the owner takes in its "A gate's answers"), or by hand, the run is **whole**: every step as written.
-Every
-skill it calls (`/pose-questions`, `/apply-decision` in its agents, `/answer-doubt`, `/record-decision`,
-`/reconcile-links`) ends with a report; that report ends the called skill, never this run. The agents it spawns are fresh, `subagent_type: general-purpose`; inside `/design`, `/implement` or `/audit` they
-take the model and effort `just omc models <role>` prints for their role, otherwise the harness default; this skill
-names no model.
+the open questions wait for `/audit` › `verify`, where the owner is anyway. Step 2 is skipped, an apply agent's doubt
+stays open in the question file (step 3), and the run ends with its deferred questions open (step 4 (d)). The caller
+says `deferred` when it sends work here. Run from `/audit`'s `verify` on (▣ verify's `integrity` outcome, `push`, the
+option the owner takes in its "A gate's answers"), or by hand, the run is **whole**: every step as written. Every skill
+it calls (`/pose-questions`, `/apply-decision` in its agents, `/answer-doubt`, `/record-decision`, `/reconcile-links`)
+ends with a report; that report ends the called skill, never this run. The agents it spawns are fresh,
+`subagent_type: general-purpose`; inside `/design`, `/implement` or `/audit` they take the model and effort
+`just omc models <role>` prints for their role, otherwise the harness default; this skill names no model.
 
-**Shell.** Variables do not survive between commands: begin every command with
-`ROOT=$(git rev-parse --show-toplevel)` and run it in a subshell, `(cd "$ROOT" && …)`. The log is written only
-through `just decisions`; its subcommands are `add-decision`, `apply-decision`, `update`, `remove`, `show`, `list`, `pending`, `guard`,
-`trim`, `resolve`, `renumber` and `check`, no other; this skill runs `trim`, `check`, `pending`, `list`, `show` and
-`guard` itself, `renumber` only as `omc/terminals/rebase` › "4. The log after the rebase" runs it, and the others only through
-`/record-decision` and `/apply-decision`. A commit stages its paths by name, never `git add -A` or `git add .`,
-and its message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. One build, test or render at a
-time on this machine: never a run beside another, and never a command of yours while an agent of yours builds.
+**Shell.** Variables do not survive between commands: begin every command with `ROOT=$(git rev-parse --show-toplevel)`
+and run it in a subshell, `(cd "$ROOT" && …)`; the configured paths of `omc/config.yaml` are written out in each
+command: `<log>` is `paths.decision_log`, `<questions>` and `<specs>` the folders `paths.questions` and `paths.specs`
+(ending with `/`), `<baselines>…` the globs of `paths.baselines`, each as a `':(glob)<glob>'` pathspec. The log is
+written only through `just decisions`; its subcommands are `add-decision`, `apply-decision`, `update`, `remove`, `show`,
+`list`, `pending`, `guard`, `trim`, `resolve`, `renumber` and `check`, no other; this skill runs `trim`, `check`,
+`pending`, `list`, `show` and `guard` itself, `renumber` only as `omc/terminals/rebase` › "4. The log after the rebase"
+runs it, and the others only through `/record-decision` and `/apply-decision`. A commit stages its paths by name, never
+`git add -A` or `git add .`, and its message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. One
+build, test or render at a time on this machine: never a run beside another, and never a command of yours while an agent
+of yours builds.
 
-**Talking to the owner.** He is asked through `/pose-questions` (step 2, and an apply agent's stop in step 3; neither
-in a deferred run); this
-skill's own messages to him are rare: a stop it cannot settle, a CRITICAL question, and the report. Every message to
-him opens with progress, done of total and what is ahead (`Step 3 of 5: 2 of 4 entries applied; ahead: decisions 7
-and 9, then the follow-through`). Every question shows what each option concretely produces, never a bare label. A
-long message that asks questions ends with every question repeated as a numbered list, same numbers, one line each
-with the recommended default. Inside this work an "ok" means continue; never stop between entries or subthemes to
-report. Use his vocabulary: "the log", "an entry", "recorded", "applied", "the guarded pages", "the merge-base", "a
-question file", "a review file", "the follow-through"; never a coined compression.
+**Talking to the owner.** They are asked through `/pose-questions` (step 2, and an apply agent's stop in step 3; neither
+in a deferred run); this skill's own messages to them are rare: a stop it cannot settle, a CRITICAL question, and the
+report. Every message to them opens with progress, done of total and what is ahead
+(`Step 3 of 5: 2 of 4 entries applied; ahead: decisions 7 and 9, then the follow-through`). Every question shows what
+each option concretely produces, never a bare label. A long message that asks questions ends with every question
+repeated as a numbered list, same numbers, one line each with the recommended default. Inside this work an "ok" means
+continue; never stop between entries to report. Use their vocabulary: "the log", "an entry", "recorded",
+"applied", "the protected documents", "the merge-base", "a question file", "a review file", "the follow-through"; never
+a coined compression.
 
 ## 0. The start
 
 The steps run in order: 1 trim, 2 the questions, 3 apply every recorded entry, then "The record's rows", 4 the
-follow-through until the gate is green (`just check` run from `/implement` or `/audit`, `just verify` run by hand),
-5 the report. First write down where the run starts and what the tree holds:
+follow-through until the gate is green (`/check` run from `/implement` or `/audit`, `/verify` run by hand), 5 the
+report. First write down where the run starts and what the tree holds:
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git rev-parse HEAD && git status --porcelain --untracked-files=all)
 ```
 
 The HEAD printed is `<start>` for step 5. The tree may hold uncommitted changes to the log and to the question files
-under `docs/reviews/` (a question file's first line starts `# Questions: `): the flow that called this skill leaves
-them for this run's commits. Anything else uncommitted (code, a scenario, a guarded page, a review file) stops the run
+under `paths.questions` (a question file's first line starts `# Questions: `): the flow that called this skill leaves
+them for this run's commits. Anything else uncommitted (code, a test, a protected document, a review file) stops the run
 before step 1, with the list: `/apply-decision`'s gate would stop on it, and the calling flow commits its own work
 first. A missing `origin/main` (`error: no origin/main: git fetch origin` from a `just decisions` command): run
 `git fetch origin` and go on.
@@ -83,21 +80,21 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions trim && jus
 ```
 
 `trim` prints `<k> entries trimmed`: the entries applied at the merge-base, that is on `main`, are gone from the log.
-`check` is the log's own check, not the gate `just check`; it prints `OK` or one problem per line.
-With `k` above 0, commit the log alone (whole, with any entry recorded and not yet committed in it):
+`check` is the log's own check, not the gate `/check`; it prints `OK` or one problem per line. With `k` above 0, commit
+the log alone (whole, with any entry recorded and not yet committed in it):
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- docs/reviews/design-decision-log.md && git commit -m "Decisions trimmed: <k> applied on main" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- docs/reviews/design-decision-log.md && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> && git commit -m "Decisions trimmed: <k> applied on main" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> && git show --stat --format='%h %s' HEAD)
 ```
 
 With `k` 0, no commit.
 
 After a rebase onto `main` the log's renumber, trim and check are `omc/terminals/rebase` › "4. The log after the
-rebase"'s, and `just decisions resolve` at the rebase's stops is the root `AGENTS.md`'s. A `check` problem
-`id-on-main`, `duplicate-id` or `trimmed-on-main` here means a rebase whose log step did not run: read
-`omc/terminals/rebase` › "4. The log after the rebase" and run its `renumber`, `trim` and `check` now, its commit as
-`squash: no` says, then go on. Any other kind is the log's own
-(`src/tools/decision-log/FORMAT.md` names each kind). Never merge the log by hand, never drop an entry to pass.
+rebase"'s, and `just decisions resolve` at the rebase's stops is that terminal's too. A `check` problem `id-on-main`,
+`duplicate-id` or `trimmed-on-main` here means a rebase whose log step did not run: read `omc/terminals/rebase` › "4.
+The log after the rebase" and run its `renumber`, `trim` and `check` now, its commit as `squash: no` says, then go on.
+Any other kind is the log's own (`omc/tools/decisions/FORMAT.md` names each kind). Never merge the log by hand, never
+drop an entry to pass.
 
 ## 2. The questions
 
@@ -105,30 +102,30 @@ rebase"'s, and `just decisions resolve` at the rebase's stops is the root `AGENT
 `verify`, and the run goes on to step 3.
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions pending; just decisions pending | sed -n 's/^PENDING: \(docs\/reviews\/[^:]*\.md\):.*/\1/p' | sort -u)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions pending; just decisions pending | sed -n 's/^PENDING: \([^:]*\.md\):[0-9][0-9]*: .*/\1/p' | sort -u)
 ```
 
-`pending` prints `OK`, or one `PENDING:` line per recorded entry (`PENDING: decision <n> recorded, not applied:
-<title>`) and per open question (`PENDING: docs/reviews/<question file>.md:<line>: Q<k> <title> is open`), and exits 1
-when it prints any. The second part lists the question files that hold an open question. None: go on to step 3, no
-commit here.
+`pending` prints `OK`, or one `PENDING:` line per recorded entry
+(`PENDING: decision <n> recorded, not applied: <title>`) and per open question
+(`PENDING: <questions><question file>.md:<line>: Q<k> <title> is open`), and exits 1 when it prints any. The second part
+lists the question files that hold an open question. None: go on to step 3, no commit here.
 
 Otherwise run `/pose-questions` with those files, through the Skill tool:
-`/pose-questions docs/reviews/<question file>.md …`. It takes every open question to the owner, records every ruling
+`/pose-questions <questions><question file>.md …`. It takes every open question to the owner, records every ruling
 through `/record-decision` (the question's status becomes `decision <n>`), writes `answered` and the `**Differs.**`
-lines, and commits nothing. When it ends, commit the question files and the log together (the log holds the entries
-just recorded); this commit has to come before step 3, because `/apply-decision`'s gate stops on any uncommitted
-change but the log and the question files, and the question files would otherwise stay uncommitted through the run:
+lines, and commits nothing. When it ends, commit the question files and the log together (the log holds the entries just
+recorded); this commit has to come before step 3, because `/apply-decision`'s gate stops on any uncommitted change but
+the log and the question files, and the question files would otherwise stay uncommitted through the run:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git status --porcelain -- docs/reviews/design-decision-log.md docs/reviews/<question file>.md …)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git status --porcelain -- <log> <questions><question file>.md …)
 ```
 
-When it lists nothing, no commit. Otherwise, the question files named by their file name without `docs/reviews/` and
+When it lists nothing, no commit. Otherwise, the question files named by their file name without `<questions>` and
 `.md`, and the entries `/pose-questions` reported as recorded:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- docs/reviews/design-decision-log.md docs/reviews/<question file>.md … && git commit -m "Questions answered: <question file names> (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- docs/reviews/design-decision-log.md docs/reviews/<question file>.md … && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> <questions><question file>.md … && git commit -m "Questions answered: <question file names> (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> <questions><question file>.md … && git show --stat --format='%h %s' HEAD)
 ```
 
 `(decisions <n>…)` names every entry recorded, `42, 43`; when no entry was recorded (every question answered from the
@@ -170,9 +167,9 @@ decision <n> applied: <done> of <total>; left: <ids>
 
 (`<ids>` the entries still to apply, comma-separated, or `none`).
 
-**Where the owner's answer equals what the code already acted on**, that is its question reads `**Acted on.** yes`
-and has no `**Differs.**` line, the entry reaches the pages only: the code and the scenarios already follow it. The
-checks of step 4 still run over it.
+**Where the owner's answer equals what the code already acted on**, that is its question reads `**Acted on.** yes` and
+has no `**Differs.**` line, the entry reaches the pages only: the code and the tests already follow it. The checks of
+step 4 still run over it.
 
 **An agent that stops on a passage the decision does not settle** (`/apply-decision` step 2: the passage, file and
 heading, the question as one sentence, its options with what each produces; the entry stays recorded and nothing was
@@ -180,15 +177,15 @@ edited):
 
 1. Run `/answer-doubt` with that question, through the Skill tool: the flow is a review (collect), the passages the
    agent named. It settles it from the docs, or writes it to the run's question file.
-2. When it wrote a question, **deferred**: no pose; the question stays open in the question file, committed with the
-   log as in step 2's commit (`Questions collected: <question file names>`), the stopped entry stays recorded, and the
-   run goes on with the next entry; `/audit` › `verify` poses it and applies the entry the ruling becomes. **Whole**:
-   run `/pose-questions` over that question file at once. The ruling the owner gives is
-   recorded as a new entry that replaces the stopped one (`/record-decision` step 1: its `Context` says `replaces
-   decision <n>`, its `Decision` is the stopped entry's decision with the owner's answer in it); commit the question
-   file and the log as in step 2. When `/answer-doubt` settled it from the docs instead, the same: a new entry whose
-   `Decision` carries the reading the docs settle, replacing the stopped one; it keeps the stopped entry's
-   `Automated` value (an owner's ruling stays `false`, `/record-decision` step 3), since its decision is still his.
+2. When it wrote a question, **deferred**: no pose; the question stays open in the question file, committed with the log
+   as in step 2's commit (`Questions collected: <question file names>`), the stopped entry stays recorded, and the run
+   goes on with the next entry; `/audit` › `verify` poses it and applies the entry the ruling becomes. **Whole**: run
+   `/pose-questions` over that question file at once. The ruling the owner gives is recorded as a new entry that
+   replaces the stopped one (`/record-decision` step 1: its `Context` says `replaces decision <n>`, its `Decision` is
+   the stopped entry's decision with the owner's answer in it); commit the question file and the log as in step 2. When
+   `/answer-doubt` settled it from the docs instead, the same: a new entry whose `Decision` carries the reading the docs
+   settle, replacing the stopped one; it keeps the stopped entry's `Automated` value (an owner's ruling stays `false`,
+   `/record-decision` step 3), since its decision is still theirs.
 3. The stopped entry runs again, in a fresh agent with the same brief: `/apply-decision` applies a replaced entry with
    nothing to change and commits the log alone. The new entry runs in its turn, in id order. Update the total and
    `<ids>` of the progress line.
@@ -204,18 +201,18 @@ the tree, the answer needed).
 
 ### The record's rows
 
-On a branch with a record (the `docs/superpowers/specs/*-design.md` added since the merge-base), after the last entry:
+On a branch with a record (the `*-design.md` of `paths.specs` added since the merge-base), after the last entry:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff --name-only --diff-filter=A $(git merge-base HEAD origin/main) -- 'docs/superpowers/specs/*-design.md'; just design-integrity-check --phase design)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff --name-only --diff-filter=A $(git merge-base HEAD origin/main) -- '<specs>*-design.md'; just design-integrity-check --phase design)
 ```
 
 The first part is the record (`<record>`); nothing listed: no record, nothing to do here. Each `PROBLEM: record:` line
-the check prints is an entry of the branch without its row. For each, append its row to the record's section
-"Decisions and the pages they change" (created when missing after the record's table of decisions taken, below its closing paragraphs and before the next `##` heading), in the
-form of `omc/terminals/harden` › "3. The fold" item 2 (`/design`'s `harden`), the planned pages now its real `Affected`, written plain as item 2 says (it is
-applied: `just decisions show <n>`), without hardening and without touching any other section. Then commit the record
-alone:
+the check prints is an entry of the branch without its row. For each, append its row to the record's section "Decisions
+and the pages they change" (created when missing after the record's table of decisions taken, below its closing
+paragraphs and before the next `##` heading), in the form of `omc/terminals/harden` › "3. The fold" item 2 (`/design`'s
+`harden`), the planned pages now its real `Affected`, written plain as item 2 says (it is applied:
+`just decisions show <n>`), without hardening and without touching any other section. Then commit the record alone:
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <record> && git commit -m "Record: rows of the decisions applied on the branch" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <record> && git show --stat --format='%h %s' HEAD)
@@ -227,9 +224,8 @@ This serves a ruling of the build, a rebase in implementation, and a branch desi
 
 ## 4. The follow-through
 
-Record §9: the scenarios follow the rules, then the code follows the scenarios, until the gate is green (B18): run
-from `/implement` or `/audit` a green `just check` after (d); run by hand a green `just verify` after (d). Run the parts in this order;
-`just check` after every part (e).
+The code follows the applied entries, until the gate is green: run from `/implement` or `/audit` a green `/check`
+after (c); run by hand a green `/verify` after (c). Run the parts in this order; `/check` after every part (d).
 
 The entries a commit of this part names, `(decisions <n>…)`, are the applied entries that reach what it changes; the
 entries applied on the branch, with the files each commit touched:
@@ -238,7 +234,7 @@ entries applied on the branch, with the files each commit touched:
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git log --name-only --format='%h %s' --grep='^Decision [0-9]' $(git merge-base HEAD origin/main)..HEAD)
 ```
 
-### (a) The scenarios follow the rules
+### (a) The links
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just links-check)
@@ -246,102 +242,34 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just links-check)
 
 It prints one `PROBLEM: <file>:<line>: <kind>: <detail>` per break, then `OK` or `<n> problems`.
 
-- **A `stale-rule` on a feature file** (`test/e2e/features/<theme folder>/<id>-….feature`) names a subtheme whose
-  rows or heading changed; its id leads the file name (`T5.2-beginning-a-shift.feature` → `T5.2`). A renamed heading
-  alone (its rows unchanged in `git diff $(git merge-base HEAD origin/main) -- docs/design/<theme file>`) is
-  `/reconcile-links`' (below), not a follow. List them:
-
-  ```bash
-  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just links-check | sed -nE 's#^PROBLEM: test/e2e/features/[^/]+/(T[0-9]+(\.[0-9x]+)*)-[^/]*\.feature:[0-9]+: stale-rule: .*#\1#p' | sort -u)
-  ```
-
-  For each, one subtheme at a time, follow `.claude/skills/derive-scenarios/SKILL.md` § "Follow one subtheme
-  (--follow <subtheme>)" (the section `## Follow one subtheme (--follow <subtheme>)`): read that section, and the
-  parts of the skill it names, with the Read tool and carry them out as the orchestrator, never through the Skill tool
-  (`/derive-scenarios` is `disable-model-invocation: true`, P17). It derives, resolves the doubts, writes the step
-  code, reviews, rewrites the header from `just rules-header <id>`, runs `just e2e-links` and its gate, and commits
-  its own steps. After each subtheme print, exactly:
-
-  ```
-  follow <id>: <done> of <total> subthemes; left: <ids>
-  ```
-
-- **`orphan-tag`, `untested-rule`, `stale-e2e`** of the subthemes followed are handled there too (`just e2e-links`).
-- **A story's `stale-rule` or `orphan-rule`, a dead link, and any other problem** (a feature's `orphan-rule`
-  included): `/reconcile-links`, through the Skill tool. Commit the files it lists in
-  `.cache/reconcile-links/changed.txt`, by name:
+- **A story's `stale-rule` or `orphan-rule`, a dead link, and any other problem**: `/reconcile-links`, through the
+  Skill tool. Commit the files it lists in `.cache/reconcile-links/changed.txt`, by name:
 
   ```bash
   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && test -s .cache/reconcile-links/changed.txt && xargs -d '\n' -a .cache/reconcile-links/changed.txt git add -- && git commit -m "Follow-through: links reconciled (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git show --stat --format='%h %s' HEAD)
   ```
 
-  A problem it leaves on a guarded page waiting for a decision went through `/answer-doubt`: an `Automated` entry
+  A problem it leaves on a protected document waiting for a decision went through `/answer-doubt`: an `Automated` entry
   when the docs settle it, else a question in the run's question file. Either way, go back at once: step 2 for a
-  question written (deferred: it stands, nothing posed), step 3 for every entry recorded (each applied in its own agent), then (a) again
-  from the top.
+  question written (deferred: it stands, nothing posed), step 3 for every entry recorded (each applied in its own
+  agent), then (a) again from the top.
 
 `just links-check` again until it prints `OK`; a round that only lists problems waiting for an entry or a question
 is not a loop to repeat: it goes back to steps 2–3 first, as above.
 
-### (b) The code follows the scenarios
+### (b) The code follows the entries
 
-Only after the scenarios. Nothing to do here when no subtheme was followed, no generator input changed and no
-`**Differs.**` question names code: go on to (c), (d) and (e). First, which generator inputs changed since the
-merge-base:
+Only after the links. Nothing to do here when no applied entry asks anything of the code and no `**Differs.**`
+question names code: go on to (c) and (d). Otherwise the code, for the behaviour the applied entries ask for, the
+rules they changed (the theme files, `paths.themes`) and the protected documents they reached the yardstick: the code
+changes when it disagrees with them, a test only to say what its rule says.
 
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff --name-only $(git merge-base HEAD origin/main) -- docs/architecture/objects docs/architecture/data-model.md docs/architecture/api.md docs/screens/views)
-```
+Run from `/implement` or `/audit`, no `/verify`, whole or partial: `/check` is the check here.
 
-When it lists any, run the generator, exactly, and fix what it breaks (`just check`'s `emit check`, the packages'
-tests):
-
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache src/tools/objects-generator/gen.py emit)
-```
-
-The steps and the bridge for new step lines: the step check names every step line no definition matches,
-
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT/test/e2e" && node tools/step-check.ts)
-```
-
-and each is written as step code under `test/e2e/steps/`, by `test/e2e/REVIEW-GUIDE.md` section H (front door only:
-through the world, never a store), the bridge carrying what the world needs; then `just e2e-steps`.
-
-Then `src/`, for the behaviour the changed scenarios ask for, the rule behind each scenario (its `@R` tags,
-`docs/design/T*.md`) the yardstick, as `.claude/skills/e2e-tests/SKILL.md` says (read it; the owner invokes that
-skill): the code changes when it disagrees with the rule, a scenario only to say what its rule says.
-
-Run from `/implement` or `/audit`, no `verify`, whole or partial: `just check` (every scenario on memory × memory)
-is the check here, and `verify`'s `e2e changed` judges the changed scenarios on PGlite in `/audit`'s `verify`.
-
-Run by hand: check it with a partial `verify` over the feature files whose scenarios the follow-through changed on
-this branch, the files of the `e2e: follow …` and `Follow-through: …` commits since the merge-base (not the whole
-merge-base diff: a file whose only change is its line 1, as the branch's header rewrites, adds nothing to judge, P21),
-one `--only 'e2e pglite-memory::<feature file>'` each, beside `--only 'e2e changed'`: `e2e changed` counts a changed
-scenario of a file the run left out as not run. No such file: no partial run; the final `just verify` judges.
-
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && set -- && for f in $(git log --name-only --format= --grep='^e2e: follow ' --grep='^Follow-through: ' $(git merge-base HEAD origin/main)..HEAD -- test/e2e/features | sort -u); do [ -e "$f" ] && set -- "$@" --only "e2e pglite-memory::${f#test/e2e/}"; done; if [ $# -gt 0 ]; then just verify --detach "$@" --only 'e2e changed'; else echo 'no feature file followed: no partial run'; fi)
-```
-
-It prints `{"ok": true, "pid": PID, …}`. Poll it, `N` the highest `seq` seen so far (0 at first):
-
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && sleep 30 && just verify --query PID --since N)
-```
-
-until `state` is `done`; read the `verdict` and the failures, then kill it:
-
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just verify --kill PID)
-```
-
-A question on the way goes through `/answer-doubt`, flow test fixing: it acts on its picked answer when the docs settle it or the
-agent agrees, and the question waits in the run's question file; part (e) takes it to the owner before the run ends
-(deferred: it stands, for `/audit` › `verify`). Commit each piece of code work by its paths, with the question file
-when it changed:
+A question on the way goes through `/answer-doubt`, flow test fixing: it acts on its picked answer when the docs settle
+it or the agent agrees, and the question waits in the run's question file; part (d) takes it to the owner before the
+run ends (deferred: it stands, for `/audit` › `verify`). Commit each piece of code work by its paths, with the question
+file when it changed:
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path> … && git commit -m "Follow-through: <what> (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <path> … && git show --stat --format='%h %s' HEAD)
@@ -350,58 +278,42 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path> … && g
 ### (c) The questions marked Differs
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && for f in docs/reviews/*.md; do head -1 "$f" | grep -q '^# Questions: ' && grep -Hn -B8 '^\*\*Differs\.\*\*' "$f"; done)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && for f in <questions>*.md; do head -1 "$f" | grep -q '^# Questions: ' && grep -Hn -B8 '^\*\*Differs\.\*\*' "$f"; done)
 ```
 
-Each `**Differs.**` line of a question whose entry this run applied says what the code and the scenarios did on the
-picked answer the owner then ruled against. Revisit the code and the scenarios it names, to the entry's `Decision`
-and the rules it changed: the code changes to the rule; a scenario changes only to say what its rule now says. Check
-and commit as in (b).
+Each `**Differs.**` line of a question whose entry this run applied says what the code and the tests did on the picked
+answer the owner then ruled against. Revisit the code and the tests it names, to the entry's `Decision` and the rules
+it changed: the code changes to the rule; a test changes only to say what its rule now says. Check and commit as in
+(b).
 
-### (d) The screens
+### (d) The gates
 
-When an entry applied on the branch changed any page under `docs/screens/` (a screen page under `definitions/`, a
-view, a component, `actions.md`), the wiring test checks the app against them; it runs in `just wiring-tests`, not in
-`verify` (docs/tools/gates.md):
-
-```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff --name-only $(git merge-base HEAD origin/main) -- docs/screens ':!docs/screens/shots')
-```
-
-When it lists any page, run it as `omc/terminals/verify` › "Not here: the wiring test" says: `just
-wiring-tests --detach`, polled with `sleep 30 && just wiring-tests --query PID --since N`, `just wiring-tests --kill
-PID` when `state` is `done`. Fix the app until it passes (on macOS its pixel comparisons are ignored,
-docs/tools/gates.md), commit as in (b), then (e).
-
-### (e) The gates
-
-`just check` after every part: run `/check` (through the Skill tool, inline; it runs `just check` detached and
+`/check` after every part: run `/check` (through the Skill tool, inline; it runs the check gate in the background and
 polled, fixes and reruns within its own bound, and ends with its report and `OUTCOME` line, which are the answer).
-Before the run ends,
-`just decisions pending` must print `OK`, or name only what the owner left open on purpose (step 2's "later", or a
-conflict of the impact reading he left open, named by `/audit` when it sends the run here), which step 5 names: a question the
-follow-through wrote (an `/answer-doubt` on the way) or an entry it recorded sends the run back to step 2 and step 3
-for them, then through (a)–(d) for what they changed. A question left open on purpose sends the run back nowhere: it
-stays open, and `pending` keeps naming it. **Deferred**, every open question stands too (and an entry stopped on one,
-step 3 item 2): a question sends the run back nowhere, only an entry recorded sends it to step 3; `pending` may still
-name them, and step 5 names them as waiting for `/audit` › `verify`, where the run is whole.
+Before the run ends, `just decisions pending` must print `OK`, or name only what the owner left open on purpose (step
+2's "later", or a conflict of the impact reading they left open, named by `/audit` when it sends the run here), which
+step 5 names: a question the follow-through wrote (an `/answer-doubt` on the way) or an entry it recorded sends the run
+back to step 2 and step 3 for them, then through (a)–(c) for what they changed. A question left open on purpose sends
+the run back nowhere: it stays open, and `pending` keeps naming it. **Deferred**, every open question stands too (and an
+entry stopped on one, step 3 item 2): a question sends the run back nowhere, only an entry recorded sends it to step 3;
+`pending` may still name them, and step 5 names them as waiting for `/audit` › `verify`, where the run is whole.
 
-**Run from `/implement` or `/audit`** the run ends here, at a green `just check` after (d): no `just verify`, whole
-or partial, and no fix loop around one (B18); `verify` is `/audit`'s `verify` step. A `/check` that ends `failed` ends
-this run with its report: the calling skill's own gate (its ▣ check) takes the red `just check` up.
+**Run from `/implement` or `/audit`** the run ends here, at a green `/check` after (c): no `/verify`, whole or partial,
+and no fix loop around one; `verify` is `/audit`'s `verify` step. A `/check` that ends `failed` ends this run with its
+report: the calling skill's own gate (its ▣ check) takes the red check up.
 
-**Run by hand**, at the end, after (d), `just verify`: run `/verify` (through the Skill tool, inline, `commits: new`
-on a branch not yet squashed; it fixes while the run goes on, reruns what it fixed and gives its verdict from a fresh
-full run). Its `integrity` outcome holds the log's checks, the `PROBLEM:` lines of its step `design-integrity-check`,
-which it never fixes: by the check each line names, `pending`
-goes back to step 3, `questions` stays open (step 2), `record` to step 3's rows, `links-check` to `/reconcile-links`
-as in (a), `guard` to the entry that should name the page through the owner's question of step 3; `decisions check`
-is the log's own (`src/tools/decision-log/FORMAT.md` names each kind), and `id-on-main`, `duplicate-id` and
-`trimmed-on-main` mean a rebase whose log step did not run: `omc/terminals/rebase` › "4. The log after the rebase".
-Never an edit of the log; then `/verify` again. After its `passed`, the baseline advances it committed,
+**Run by hand**, at the end, after (c): run `/verify` (through the Skill tool, inline, `commits: new` on a branch not
+yet squashed; it fixes while the run goes on, reruns what it fixed and gives its verdict from a fresh full run). Its
+`integrity` outcome holds the log's checks, the `PROBLEM:` lines of its step `design-integrity-check`, which it never
+fixes: by the check each line names, `pending` goes back to step 3, `questions` stays open (step 2), `record` to step
+3's rows, `links-check` to `/reconcile-links` as in (a), `guard` to the entry that should name the page through the
+owner's question of step 3; `decisions check` is the log's own (`omc/tools/decisions/FORMAT.md` names each kind), and
+`id-on-main`, `duplicate-id` and `trimmed-on-main` mean a rebase whose log step did not run: `omc/terminals/rebase` ›
+"4. The log after the rebase". Never an edit of the log; then `/verify` again. After its `passed`, the baseline advances
+it committed (none to read when `paths.baselines` is empty),
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git log -p <start>..HEAD -- test/e2e/baseline)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git log -p <start>..HEAD -- <baselines>…)
 ```
 
 are analysed: do they match what was fixed; was anything raised that should not be.
@@ -420,9 +332,9 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git log --oneline <start>.
 ```
 
 - the entries applied, one line each: `decision <n>: <title>`;
-- the subthemes followed;
+
 - the commits, `git log --oneline <start>..HEAD`;
-- the verdict the run ended on: `just check`'s run from `/implement` or `/audit`, the fresh `just verify`'s by hand;
+- the verdict the run ended on: `/check`'s run from `/implement` or `/audit`, the fresh `/verify`'s by hand;
 - the questions left open (the `PENDING:` lines of open questions; in a deferred run, those that wait for `/audit` ›
   `verify`, with the entries stopped on them), and the gaps the owner left open.
 
@@ -433,11 +345,11 @@ with the recommended default. Then the calling flow goes on with its next step.
 
 - Never apply two entries in one agent.
 - Never run two builds at once.
-- Never edit a guarded page but through `/apply-decision`.
+- Never edit a protected document but through `/apply-decision`.
 - Never edit the log by hand; it is written only through `just decisions`.
-- Never run `/derive-scenarios` through the Skill tool: its "Follow one subtheme" section is read and followed.
+
 - Never two apply agents at once.
 - Never `git add -A` or `git add .`.
 - Never take a red gate as green.
-- Never run `just verify` when run from `/implement` or `/audit` (B18); never run this skill before implementation
-  (B16); a run the owner asks for is his.
+- Never run `/verify` when run from `/implement` or `/audit`; never run this skill before implementation; a run the
+  owner asks for is theirs.
