@@ -19,6 +19,9 @@ working tree, never omc/VERSION or omc/bin/).
   omc/omc.just (created when missing); .claude/settings.json holds omc's two SessionStart hooks (added only when no
   hook runs the same command); the root .gitignore ignores .cache/ (appended unless git ignores it already). Each is
   left alone when already so, so a second run is a no-op.
+- Last, `.cache/omc/install-report` (overwritten each run) holds `mode: fresh|update`, `from: <base sha or ->`,
+  `to: <v2 sha>`, one line each, then every `CONFLICT …` and `KEPT …` line printed, as printed: what
+  `/oh-my-clanker` reads, since it cannot see this output.
 - Then `claude /oh-my-clanker` in the project (replacing this process), unless `--no-launch`.
 Exit 0 when done, 1 when an update left conflicts (VERSION still moves; the skill resolves them), 2 when refused.
 The standard library only."""
@@ -33,6 +36,7 @@ import tempfile
 
 V2 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSION = 'omc/VERSION'
+REPORT = os.path.join('.cache', 'omc', 'install-report')  # read by /oh-my-clanker, which cannot see stdout
 PIPELINE = ('brainstorm', 'design', 'implement', 'audit')
 TERMINALS = ('check', 'build', 'verify')
 IMPORT_LINE = "import 'omc/omc.just'"
@@ -219,8 +223,9 @@ def merge_file(ours, base, theirs, labels):
     return r.stdout, r.returncode > 0
 
 
-def update(project, base, head, B, T, content):
-    """The three-way merge of omc/ into [project]; the paths left in conflict."""
+def update(project, base, head, B, T, content, say):
+    """The three-way merge of omc/ into [project], each CONFLICT and KEPT line through [say]; the paths left in
+    conflict."""
     labels = ('project', f'omc {base[:7]}', f'omc {head[:7]}')
     conflicts = []
     for rel in sorted(set(B) | set(T)):
@@ -235,14 +240,14 @@ def update(project, base, head, B, T, content):
             if o == b:
                 remove_file(project, rel)
             else:
-                print(f'KEPT {rel} (changed here, deleted in omc)')
+                say(f'KEPT {rel} (changed here, deleted in omc)')
             continue
         mode = T[rel][0]
         if o is None:
             if b is None:
                 write_file(path, t, mode)  # new in omc
             elif t != b:
-                print(f'KEPT {rel} (deleted here, changed in omc)')
+                say(f'KEPT {rel} (deleted here, changed in omc)')
             continue
         if rel in B and B[rel][0] != mode:  # omc changed the executable bit: it moves; else the project's stays
             set_mode(path, mode)
@@ -254,14 +259,14 @@ def update(project, base, head, B, T, content):
             continue
         merged = merge_file(o, b or b'', t, labels)
         if merged is None:
-            print(f'CONFLICT {rel} (cannot be merged; the project\'s copy is left)')
+            say(f'CONFLICT {rel} (cannot be merged; the project\'s copy is left)')
             conflicts.append(rel)
             continue
         data, conflicted = merged
         with open(path, 'wb') as f:
             f.write(data)
         if conflicted:
-            print(f'CONFLICT {rel}')
+            say(f'CONFLICT {rel}')
             conflicts.append(rel)
     return conflicts
 
@@ -319,12 +324,18 @@ def install(project):
             raise Refused(f"the project's {own[name]} defines the recipe '{name}', which omc/omc.just defines too")
     settings = merged_settings(read_settings(project))
 
+    report = [f'mode: {"update" if base else "fresh"}', f'from: {base or "-"}', f'to: {head}']
+
+    def say(line):
+        print(line)
+        report.append(line)
+
     conflicts = []
     if base is None:
         for rel, (mode, oid) in sorted(T.items()):
             write_file(os.path.join(project, rel), content[oid], mode)
     elif base != head:
-        conflicts = update(project, base, head, B, T, content)
+        conflicts = update(project, base, head, B, T, content, say)
     if base != head:
         with open(version_path, 'w', encoding='utf-8') as f:
             f.write(head + '\n')
@@ -339,10 +350,10 @@ def install(project):
         there = os.path.isfile(os.path.join(project, 'omc', target[len('../../omc/'):], 'SKILL.md'))
         if name not in new:
             if not there or not os.path.lexists(link):
-                print(f'KEPT .claude/skills/{name} (deleted here)')
+                say(f'KEPT .claude/skills/{name} (deleted here)')
             continue
         if not there:
-            print(f'KEPT .claude/skills/{name} (deleted here)')
+            say(f'KEPT .claude/skills/{name} (deleted here)')
             continue
         if os.path.islink(link):
             if os.readlink(link) == target:
@@ -368,6 +379,9 @@ def install(project):
             f.write('\n')
 
     ignore_cache(project)
+    os.makedirs(os.path.join(project, os.path.dirname(REPORT)), exist_ok=True)
+    with open(os.path.join(project, REPORT), 'w', encoding='utf-8') as f:
+        f.write(''.join(line + '\n' for line in report))
 
     if base is None:
         print(f'installed omc {head[:7]} into {project}')

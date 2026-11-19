@@ -313,6 +313,13 @@ class Ignore(Case):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.read('.gitignore'), 'build/\n.cache/\n')
 
+    def test_fresh_writes_the_report(self):
+        head = self.git(self.v2, 'rev-parse', 'HEAD').strip()
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.read('.cache/omc/install-report'), f'mode: fresh\nfrom: -\nto: {head}\n')
+        self.assertEqual(self.status().count('install-report'), 0, self.status())
+
     def test_a_gate_log_leaves_the_tree_clean(self):
         self.installed()
         self.write(self.project, '.cache/omc/gates/check.log', 'passed\n')
@@ -380,6 +387,20 @@ class Update(Case):
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/tools/a.txt')))
         self.assertEqual(self.read('omc/tools/b.txt'), 'project b\n')
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/tools/c.txt')))
+
+    def test_update_report_holds_the_conflict_and_kept_lines_as_printed(self):
+        self.installed()
+        self.write(self.project, 'omc/tools/notes.txt', 'one\ntwo\nPROJECT\nfour\nfive\n')
+        os.remove(os.path.join(self.project, 'omc/tools/a.txt'))
+        self.commit(self.project, 'project edits')
+        sha2 = self.v2_commit({'omc/tools/notes.txt': 'one\ntwo\nOMC\nfour\nfive\n', 'omc/tools/a.txt': 'A\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        printed = [line for line in r.stdout.splitlines() if line.startswith(('CONFLICT ', 'KEPT '))]
+        self.assertEqual(sorted(printed), ['CONFLICT omc/tools/notes.txt',
+                                           'KEPT omc/tools/a.txt (deleted here, changed in omc)'])
+        self.assertEqual(self.read('.cache/omc/install-report').splitlines(),
+                         ['mode: update', f'from: {self.sha1}', f'to: {sha2}', *printed])
 
     def deleted_explain(self):
         self.installed()

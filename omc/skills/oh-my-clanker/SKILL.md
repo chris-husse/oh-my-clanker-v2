@@ -37,19 +37,27 @@ written out in the next one.
 <path>` (written with diff3 markers, its three sides labelled `project`, `omc <base7>` and `omc <new7>`), `CONFLICT
 <path> (cannot be merged; the project's copy is left)` (a binary file) and `KEPT <path> (<why>)` (a file deleted on
 one side and changed on the other, left as the project has it, or a skill link the project deleted). This session
-does not see that output. When the owner's first message or the conversation holds it, use its lines; otherwise
-`conflicts` and `kept` find them as they say.
+does not see that output, so the installer also writes it to `.cache/omc/install-report` (overwritten each run):
+`mode: fresh` or `mode: update`, `from: <base sha, or ->`, `to: <the new sha>`, one line each, then every `CONFLICT`
+and `KEPT` line exactly as printed. **The report** is that file when its `to:` is the sha `omc/VERSION` holds; it is
+read first, and its lines are the conflict and kept list. Only when it is missing (or its `to:` is another sha) do
+`conflicts` and `kept` fall back to finding them as they say. A second `just install` of the same commit rewrites
+the report with `mode: update`, `from:` equal to `to:` and no lines: then the list of the run that merged is gone, and
+`conflicts` and `kept` fall back too.
 
 ## `state` — tell a fresh install from an update, and verify the installer's work.
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && cat omc/VERSION; git show HEAD:omc/VERSION 2>/dev/null || echo 'no committed omc/VERSION'; git status --short)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && cat .cache/omc/install-report 2>/dev/null || echo 'no install report'; cat omc/VERSION; git show HEAD:omc/VERSION 2>/dev/null || echo 'no committed omc/VERSION'; git status --short)
 ```
 
 - No `omc/VERSION` at all: the installer did not run here. Tell the owner to run `just install <this-folder>` from
   their oh-my-clanker checkout, and stop.
-- **fresh** when HEAD holds no `omc/VERSION`; **update** when it does (the base is HEAD's `omc/VERSION`, the new
-  commit the working tree's; the same sha in both is an update already committed, whose steps all skip).
+- With the report: its `mode:` is the mode, `from:` the base and `to:` the new commit (`mode: update` with `from:`
+  equal to `to:` is a second run of the same commit: the update, if any, is the one HEAD's `omc/VERSION` tells).
+- Without it: **fresh** when HEAD holds no `omc/VERSION`; **update** when it does (the base is HEAD's
+  `omc/VERSION`, the new commit the working tree's; the same sha in both is an update already committed, whose
+  steps all skip).
 
 Then verify, without redoing: `.claude/skills/` holds the links to `omc/pipeline/*`, `omc/terminals/*` and
 `omc/skills/*` (`ls -l .claude/skills`), except a skill an update reported `KEPT .claude/skills/<name> (deleted
@@ -157,14 +165,16 @@ reported to the owner with its line, and the skill goes on: it never stops the i
 
 ## `conflicts` — resolve each conflicted file by intent.
 
-Skip when no file holds a conflict: the installer's `CONFLICT` lines, or, without them,
+Skip when no file holds a conflict: the report's `CONFLICT` lines are none and the search below prints nothing (it
+runs either way: a file resolved already holds no marker); without the report, only the search,
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && grep -rlE '^<<<<<<< project' -- omc/)
 ```
 
-prints nothing, and no binary file was reported (a binary conflict has no markers: without the installer's output it
-is found as `kept` finds its files, below).
+prints nothing, and no binary file was reported (a binary conflict has no markers: without the report it is found
+as `kept` finds its files, below; with it, a binary file still listed is settled once the owner has chosen its side
+in this session or the file equals one side).
 
 For each conflicted file, each diff3 block in it: read the three sides, `project` (ours), `omc <base7>` (the
 base) and `omc <new7>` (omc's new text), and what each changed against the base. Keep the project's change and port
@@ -178,9 +188,10 @@ the owner, keep the project's copy (the default) or take omc's (`git -C <v2> sho
 
 ## `kept` — settle each file the merge kept as the project has it.
 
-Skip when there is none: the installer's `KEPT` lines, or, without them, the computation below finds none.
+Skip when there is none: the report's `KEPT` lines (each settled once the owner has chosen for it in this session,
+or the tree already shows the choice), or, without the report, the computation below finds none.
 
-Without the installer's output, ask the owner once: paste the `KEPT` and `CONFLICT` lines `just install` printed
+Without the report (the fallback only), ask the owner once: paste the `KEPT` and `CONFLICT` lines `just install` printed
 above this session (the default), or give the path of their oh-my-clanker checkout, from which the base (`<base>`,
 HEAD's `omc/VERSION`) and the new commit (`<new>`, the working tree's) are read:
 
