@@ -1,12 +1,12 @@
 ---
 name: impact
-description: "Read what main brought between two merge-bases against what the branch touches: each overlap a lag or a conflict; reads and changes nothing."
+description: "Read what the base branch brought between two merge-bases against what the branch touches: each overlap a lag or a conflict; reads and changes nothing."
 ---
 
 # impact
 
 A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: after a rebase onto
-`main` it reads what `main` brought between the old merge-base and the new one against what the branch touches,
+`<base>` it reads what `<base>` brought between the old merge-base and the new one against what the branch touches,
 sorts every overlap into a lag or a conflict, and ends with one `OUTCOME` line, which is its whole answer. It reads
 and returns: the conflicts as questions, the lags as data. What becomes of them (a question asked and its ruling
 recorded, a lag folded into the record or followed in the code) is the orchestrator's.
@@ -27,25 +27,27 @@ printed is written out in the next one; so are the configured paths, read from `
 `paths.decision_log`, `<specs>` and `<plans>` are `paths.specs` and `paths.plans` (folders, ending with `/`),
 `<protected>…` are the globs of `paths.protected`, each written as a `':(glob)<glob>'` pathspec, and `<not shots>…`
 those of `paths.screenshots`, each as `':(glob,exclude)<glob>'` (none when the list is empty).
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 ## 1. Nothing came in
 
-`<old base>` equal to `<new base>`: `main` brought nothing, the outcome `none` at once. Otherwise what `main`
+`<old base>` equal to `<new base>`: `<base>` brought nothing, the outcome `none` at once. Otherwise what `<base>`
 brought, in short:
 
 ```bash
 (cd <root> && git diff --stat <old base> <new base> -- <log> <protected>… <not shots>…)
 ```
 
-It prints nothing: `main` changed no decision and no protected document, the outcome `none` at once.
+It prints nothing: `<base>` changed no decision and no protected document, the outcome `none` at once.
 
-## 2. What main brought
+## 2. What `<base>` brought
 
 ```bash
 (cd <root> && git diff <old base> <new base> -- <log> <protected>… <not shots>…)
 ```
 
-The log's part is the entries `main` recorded, applied and trimmed between the two merge-bases; the rest is the
+The log's part is the entries `<base>` recorded, applied and trimmed between the two merge-bases; the rest is the
 protected documents it changed (the screenshots aside). With `paths.protected` empty only the log is read.
 
 ## 3. What the branch touches
@@ -70,9 +72,9 @@ protected documents it changed (the screenshots aside). With `paths.protected` e
 
 Every overlap is one of two:
 
-- **LAG**: the branch only has to follow a rule or a page `main` changed. A file overlap alone misses one: a rule `main`
+- **LAG**: the branch only has to follow a rule or a page `<base>` changed. A file overlap alone misses one: a rule `<base>`
   changed that the branch's new code or tests depend on is a lag too, though no file of the branch changed with it.
-- **CONFLICT**: `main`'s ruling and the branch's disagree (an entry of the branch, a section of the record, code or a
+- **CONFLICT**: `<base>`'s ruling and the branch's disagree (an entry of the branch, a section of the record, code or a
   test that holds the other rule).
 
 Where a lag has to follow, by phase. With `phase: design` (before implementation) the record's section that has to
@@ -101,7 +103,7 @@ Nothing overlaps: the outcome `none`.
 
 ## The outcome
 
-The report above the line is prose for the orchestrator: the two merge-bases, what `main` brought in a line or two, then
+The report above the line is prose for the orchestrator: the two merge-bases, what `<base>` brought in a line or two, then
 every `LAG` and `CONFLICT` block, lags first. The last line is one of:
 
 ```text

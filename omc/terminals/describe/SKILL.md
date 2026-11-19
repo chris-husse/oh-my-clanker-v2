@@ -23,6 +23,8 @@ are compared by what changed, and the briefs are a path they keep).
 
 **Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a
 command printed is written out in the next one.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 ## 1. The commit
 
@@ -45,14 +47,14 @@ The real change, not only the messages:
 - `git log -1 --format=%B`: the squashed commit's message (the messages of the work, the shots' judgements of
   `screens-judge`, the trailers). `screens-judge` appends a `Shots:` block at each run that committed shots: only the
   last block is current, and it alone is carried into the description.
-- `git diff --stat $(git merge-base HEAD origin/main) HEAD` for its shape, then the diff itself for whatever the
+- `git diff --stat $(git merge-base HEAD origin/<base>) HEAD` for its shape, then the diff itself for whatever the
   messages do not explain.
 - The record given (`just omc record` lists the branch's records): its title, its "Context and goal", its decisions.
 - The decisions applied: `just decisions list` (the log holds the branch's entries only), `just decisions show <n>`
   where a title is not enough.
 - The gates passed: `just omc gate passed check`, `just omc gate passed verify`, `just omc reviewed`, each answer as
   the tool gives it (a pass, or a skip by the owner, said as such).
-- The repository's style: `git log --no-merges --format=%s -20 origin/main`.
+- The repository's style: `git log --no-merges --format=%s -20 origin/<base>`.
 
 ## 3. The description
 

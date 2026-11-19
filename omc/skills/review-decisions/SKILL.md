@@ -7,7 +7,7 @@ description: "Carry every pending decision through: trim the log, pose the run's
 
 Every ruling the owner gives is recorded in the log (`paths.decision_log` of `omc/config.yaml`) the moment they give it
 (`/record-decision`); every question the AI could not settle from the docs waits in the run's question file
-(`/answer-doubt`). This skill carries all of it through: it trims what `main` already applied, takes the open questions
+(`/answer-doubt`). This skill carries all of it through: it trims what `<base>` already applied, takes the open questions
 to the owner, applies every recorded entry to the protected documents, one fresh agent and one commit per entry, and
 then walks the follow-through: the links follow the changed documents, the code follows the applied entries, until the
 gate is green: `/check` run from `/implement` or `/audit`, `/verify` run by hand. The log, the entry and the question
@@ -45,6 +45,8 @@ runs it, and the others only through `/record-decision` and `/apply-decision`. A
 `git add -A` or `git add .`, and its message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. One
 build, test or render at a time on this machine: never a run beside another, and never a command of yours while an agent
 of yours builds.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 **Talking to the owner.** They are asked through `/pose-questions` (step 2, and an apply agent's stop in step 3; neither
 in a deferred run); this skill's own messages to them are rare: a stop it cannot settle, a CRITICAL question, and the
@@ -70,7 +72,7 @@ The HEAD printed is `<start>` for step 5. The tree may hold uncommitted changes 
 under `paths.questions` (a question file's first line starts `# Questions: `): the flow that called this skill leaves
 them for this run's commits. Anything else uncommitted (code, a test, a protected document, a review file) stops the run
 before step 1, with the list: `/apply-decision`'s gate would stop on it, and the calling flow commits its own work
-first. A missing `origin/main` (`error: no origin/main: git fetch origin` from a `just decisions` command): run
+first. A missing `origin/<base>` (`error: no origin/<base>: git fetch origin` from a `just decisions` command): run
 `git fetch origin` and go on.
 
 ## 1. Trim
@@ -79,17 +81,17 @@ first. A missing `origin/main` (`error: no origin/main: git fetch origin` from a
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions trim && just decisions check)
 ```
 
-`trim` prints `<k> entries trimmed`: the entries applied at the merge-base, that is on `main`, are gone from the log.
+`trim` prints `<k> entries trimmed`: the entries applied at the merge-base, that is on `<base>`, are gone from the log.
 `check` is the log's own check, not the gate `/check`; it prints `OK` or one problem per line. With `k` above 0, commit
 the log alone (whole, with any entry recorded and not yet committed in it):
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> && git commit -m "Decisions trimmed: <k> applied on main" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> && git commit -m "Decisions trimmed: <k> applied on <base>" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> && git show --stat --format='%h %s' HEAD)
 ```
 
 With `k` 0, no commit.
 
-After a rebase onto `main` the log's renumber, trim and check are `omc/terminals/rebase` › "4. The log after the
+After a rebase onto `<base>` the log's renumber, trim and check are `omc/terminals/rebase` › "4. The log after the
 rebase"'s, and `just decisions resolve` at the rebase's stops is that terminal's too. A `check` problem `id-on-main`,
 `duplicate-id` or `trimmed-on-main` here means a rebase whose log step did not run: read `omc/terminals/rebase` › "4.
 The log after the rebase" and run its `renumber`, `trim` and `check` now, its commit as `squash: no` says, then go on.
@@ -204,7 +206,7 @@ the tree, the answer needed).
 On a branch with a record (the `*-design.md` of `paths.specs` added since the merge-base), after the last entry:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff --name-only --diff-filter=A $(git merge-base HEAD origin/main) -- '<specs>*-design.md'; just design-integrity-check --phase design)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff --name-only --diff-filter=A $(git merge-base HEAD origin/<base>) -- '<specs>*-design.md'; just design-integrity-check --phase design)
 ```
 
 The first part is the record (`<record>`); nothing listed: no record, nothing to do here. Each `PROBLEM: record:` line
@@ -231,7 +233,7 @@ The entries a commit of this part names, `(decisions <n>…)`, are the applied e
 entries applied on the branch, with the files each commit touched:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git log --name-only --format='%h %s' --grep='^Decision [0-9]' $(git merge-base HEAD origin/main)..HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git log --name-only --format='%h %s' --grep='^Decision [0-9]' $(git merge-base HEAD origin/<base>)..HEAD)
 ```
 
 ### (a) The links

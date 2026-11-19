@@ -2,7 +2,7 @@
 
 `paths.decision_log` of `omc/config.yaml` (`docs/decision-log.md` by default) is the one decision log: one file, one flat list of entries, no sections. It is
 scratch space: an entry is recorded when the owner rules, applied when the protected documents carry it, and trimmed once
-it is applied on `main`. It is written only through `just decisions` (the tool below).
+it is applied on `<base>`. It is written only through `just decisions` (the tool below).
 
 ```
 # Design decision log
@@ -75,10 +75,11 @@ The protected documents are every file the globs of `paths.protected` of `omc/co
 Adding, deleting and renaming count as changes. They change only through an entry applied on the branch.
 
 `just decisions guard` takes every protected document whose text differs between the merge-base
-(`git merge-base HEAD origin/main`) and the working tree, untracked files included, and compares the two texts
+(`git merge-base HEAD origin/<base>`, `<base>` the base branch, `base` of `omc/config.yaml`; "main" in the tool's
+output is that branch) and the working tree, untracked files included, and compares the two texts
 normalized. A page whose normalized text differs (an added or a deleted page always differs) must be named in `Affected`
-by an entry applied on the branch: applied in the working tree's log and not applied on `main`, that is neither applied
-in the merge-base's log nor held by an earlier commit of `main`'s log and trimmed since (below, "Two branches at once").
+by an entry applied on the branch: applied in the working tree's log and not applied on `<base>`, that is neither applied
+in the merge-base's log nor held by an earlier commit of `<base>`'s log and trimmed since (below, "Two branches at once").
 The file is the grain: an entry naming a rule covers its whole theme file. Each page no such entry names is one line,
 with the entries that name it and why they do not count (`1 recorded`, `1 applied on main`), or `no entry names it`.
 
@@ -96,61 +97,61 @@ matches the decision's words; that is the "decisions carried" review's reading (
 - `pending`: one line per recorded entry not applied, and per open question of a question file of `paths.questions`
   (below); none means everything recorded is carried through. `pending --questions` gives the open questions alone:
   before implementation the recorded entries wait, on purpose (`# The integrity check`).
-- `trim` drops every entry applied on `main`: applied at the merge-base, or held by an earlier commit of `main`'s
+- `trim` drops every entry applied on `<base>`: applied at the merge-base, or held by an earlier commit of `<base>`'s
   log and trimmed since; the header, `Next` included, stays, and so does every entry recorded or applied only on the
-  branch. An entry is `main`'s only when `main`'s log holds or held the same id with the same title and `Context`
+  branch. An entry is `<base>`'s only when `<base>`'s log holds or held the same id with the same title and `Context`
   (link-free); another decision under the same id is the branch's own (below, "Two branches at once"), which `trim`
   keeps and `guard` counts as applied on the branch.
-- `check`: the header holds `Next:`; ids are unique, ascending and below `Next`; no entry holds an id that `main`'s log
+- `check`: the header holds `Next:`; ids are unique, ascending and below `Next`; no entry holds an id that `<base>`'s log
   gives or gave another decision (`id-on-main`; a `duplicate-id` and an `id-on-main` both name the rebase step below);
-  no entry is one `main` applied and trimmed since (`trimmed-on-main`: a rebase kept it from the branch's side;
+  no entry is one `<base>` applied and trimmed since (`trimmed-on-main`: a rebase kept it from the branch's side;
   `renumber` at the rebase's stop, or `trim`, drops it); every entry has `Context`, `Decision` and `Automated` (`true`
   or `false`), no field twice, and a `Status` in one of the two forms. An entry new on the branch or still recorded in
   `HEAD`: every link resolves or reaches a protected document deleted on the branch (a link pinned to a commit, title
   `git:<sha>`, is `links-check`'s) and every `Affected` name resolves. An entry `HEAD` has: recorded there, its title,
   `Context`, `Decision`, `Automated` and `Source` are unchanged, link-free; applied there, its whole link-free text is
-  unchanged. An entry `HEAD` has and the working tree lacks must be applied on `main`: only a trim removes. An entry
+  unchanged. An entry `HEAD` has and the working tree lacks must be applied on `<base>`: only a trim removes. An entry
   `renumber` moved is followed to its new id by its title, and compared with its decision references' numbers masked; an
   id `HEAD` holds twice (a rebase's leftover) is left to `renumber`. An entry applied in `HEAD` is never re-resolved,
   since a later branch may delete a page it names.
 
 ## Two branches at once
 
-Two branches that start from the same `main` and both record take the same `Next`: both hold, say, entry 2. When
-the first has merged and the second rebases onto `main` (`/design`'s `fresh` or `/audit`'s `rebase` does; the steps
+Two branches that start from the same `<base>` and both record take the same `Next`: both hold, say, entry 2. When
+the first has merged and the second rebases onto `<base>` (`/design`'s `fresh` or `/audit`'s `rebase` does; the steps
 below are `omc/terminals/rebase` › "4. The log after the rebase"), the log conflicts, since both appended at its end.
 The rebase step:
 
 1. At every stop of the rebase where the log conflicts, `just decisions resolve`. It settles the log entry by entry
-   from git's three sides (the common ancestor, `main`'s side as the rebase has built it so far, the commit being
-   replayed), never by hand: `main`'s header and entries first, then the entries only the commit holds; an entry
+   from git's three sides (the common ancestor, `<base>`'s side as the rebase has built it so far, the commit being
+   replayed), never by hand: `<base>`'s header and entries first, then the entries only the commit holds; an entry
    both sides hold is never copied twice, and takes the side that changed it (the commit's when it applied it); an
    entry one side trimmed stays trimmed. It stages the log, and refuses outside a rebase, on a log not in conflict,
    and on an entry both sides changed differently (that one is the owner's question). Ids may stand twice at this
    point. If the log was the stop's only conflict, `git rebase --continue`; any other conflicted file is the
    owner's.
 2. Once the rebase is done, `just decisions renumber` (it refuses while a rebase, a merge, a cherry-pick or a revert is
-   in progress: every commit of the branch has to be in what it rewrites). It first validates the base: `main`'s log has
-   unique ids, in order, below its `Next`, and every reference to a decision anywhere on `main` (`decision 41`,
+   in progress: every commit of the branch has to be in what it rewrites). It first validates the base: `<base>`'s log has
+   unique ids, in order, below its `Next`, and every reference to a decision anywhere on `<base>` (`decision 41`,
    `decisions 12 and 35`, `decisions 38, 41, 42` (a comma list only after the plural: `decision 20, 4 shards` names
-   one), a link to an entry's heading) on `main`'s lines, as they stand on the branch, names an id `main`'s log holds or
+   one), a link to an entry's heading) on `<base>`'s lines, as they stand on the branch, names an id `<base>`'s log holds or
    held; a base that does not validate is refused with every bad reference listed, and nothing is renumbered against it
-   until it is fixed (on the branch, as any other line, or on `main`). The branch's own entries are those `main`'s log
-   never held as the same decision: not at the merge-base, and not at any earlier commit of `main`, the branch's old
-   fork point included. They take the ids from `main`'s `Next` on, in file order, after `main`'s, and `Next` follows
-   them; an entry `main` held and trimmed since goes (`decision <n> dropped: applied on main and trimmed there`). Every
+   until it is fixed (on the branch, as any other line, or on `<base>`). The branch's own entries are those `<base>`'s log
+   never held as the same decision: not at the merge-base, and not at any earlier commit of `<base>`, the branch's old
+   fork point included. They take the ids from `<base>`'s `Next` on, in file order, after `<base>`'s, and `Next` follows
+   them; an entry `<base>` held and trimmed since goes (`decision <n> dropped: applied on main and trimmed there`). Every
    reference to an own entry is rewritten to its new id: in the own entries' text, and in every line the branch added
-   since the merge-base, in any file (a question file's status, a record, a code comment); a line `main` holds is never
-   touched, so it keeps naming `main`'s decision. A reference the branch wrote names an id its log held when it was
+   since the merge-base, in any file (a question file's status, a record, a code comment); a line `<base>` holds is never
+   touched, so it keeps naming `<base>`'s decision. A reference the branch wrote names an id its log held when it was
    written, so one naming an own entry's old id means that entry. It refuses a reference the branch wrote that names no
-   decision of `main`'s and no entry of the branch's, and checks its own result (ids sound, every reference naming what
+   decision of `<base>`'s and no entry of the branch's, and checks its own result (ids sound, every reference naming what
    it named before) before it writes. It prints `decision <old> is now <new>` per moved entry and
    `<k> entries renumbered`; it refuses a log that still holds conflict markers, and changes nothing when nothing moved.
 3. `just decisions check`, then commit the log and every file it changed (`Decisions renumbered after the rebase`).
 
 A log conflict is resolved by this step alone: `resolve` at each stop, then `renumber` once the rebase is done;
 never an entry merged, dropped, moved or renumbered by hand. The same predicate holds
-when `renumber` was not run: `guard` never counts an entry `main` trimmed, `trim` drops it, and `check` reports it
+when `renumber` was not run: `guard` never counts an entry `<base>` trimmed, `trim` drops it, and `check` reports it
 (`trimmed-on-main`). A commit message that names the old id stays as it is; `/audit`'s `rebase` squashes them.
 
 # The question file
@@ -183,7 +184,7 @@ decisions in one command. It calls the tool's own functions over one read of git
 and the vault's links and nothing else: no build, no test, no gate stage. Every line it prints is
 `PROBLEM: <check>: <detail>`, the inner line in its own form without its leading `PROBLEM: ` (`UNBACKED: …`,
 `PENDING: …`), in the order of the table; then `OK` or `<k> problems`, and exit 1 on any. A refusal prints
-`error: <why>` and exits 2, as the tool's does; so does a missing `origin/main` (`git fetch origin`).
+`error: <why>` and exits 2, as the tool's does; so does a missing `origin/<base>` (`git fetch origin`).
 
 | Check | `<check>` | Phase |
 |---|---|---|
@@ -198,8 +199,8 @@ In design the recorded entries wait, on purpose; so do the open questions, in de
 (`/implement`'s `decisions` step): they wait for the push gate, the verify terminal's run of the check (and a `pre-push`
 hook, where the project installs one), which pass neither flag, so nothing is pushed with a question open
 (`--defer-questions` with `--phase design` is accepted and changes nothing). The guard runs in both phases, so there any
-changed protected document is `UNBACKED`. The entries of the branch are those `main`'s log never held as the same
-decision (an entry `main` applied, still in the log before a trim, needs no row). The branch's records are the
+changed protected document is `UNBACKED`. The entries of the branch are those `<base>`'s log never held as the same
+decision (an entry `<base>` applied, still in the log before a trim, needs no row). The branch's records are the
 `<paths.specs>*-design.md` files added since the merge-base, tracked or untracked; their rows are read together, and a
 branch without one passes the `record` check with nothing to compare. A row is a table row inside a section headed, at
 any level, "Decisions and the pages they change", outside code fences, whose first cell begins `decision <n>` (a
@@ -213,10 +214,10 @@ planned is not checked here: that is the "decisions carried" review's reading.
 (`just decisions --help`, `just decisions <subcommand> --help`). It parses the whole log on every call and writes it
 back whole; there is no other store. `--docs <dir>` before the subcommand points it at another vault, for a dry run on a
 copy (outside a git repository, `guard`, `trim` and `check` refuse, and no page counts as deleted). It reads git in one
-place only (the merge-base, the log at `HEAD` and at the merge-base, the log at every earlier commit of `main` that
+place only (the merge-base, the log at `HEAD` and at the merge-base, the log at every earlier commit of `<base>` that
 changed it, the changed protected documents; for `update` and `remove`, the entry headings every commit of `HEAD`'s
 history added to the log); every other function takes texts. A refusal prints `error: <why>` and exits 2, the log
-untouched; so does a missing `origin/main` (`git fetch origin`).
+untouched; so does a missing `origin/<base>` (`git fetch origin`).
 
 | Subcommand | Does |
 |---|---|
@@ -229,8 +230,8 @@ untouched; so does a missing `origin/main` (`git fetch origin`).
 | `pending [--questions]` | `OK`, or one `PENDING:` line per recorded entry and per open question (`--questions`: the open questions alone), exit 1 |
 | `guard` | `OK`, or one `UNBACKED:` line per changed protected document no entry applied on the branch names, exit 1 |
 | `trim` | drops the entries applied at the merge-base; prints `<k> entries trimmed` |
-| `resolve` | at a rebase's stop where the log conflicts: settles it entry by entry from git's three sides (`main`'s entries, then the commit's own; never one twice) and stages it ("Two branches at once"); prints `decision <n> dropped: …` per trim kept and `resolved: …`; refuses outside a rebase and on an entry both sides changed |
-| `renumber` | after a rebase's log conflict, resolved to `main`'s entries and the branch's: the branch's own entries take the ids from `main`'s `Next` on, an entry `main` trimmed goes, and every reference to them the branch wrote follows, after the rebase and against a base that validates ("Two branches at once"); prints `decision <n> dropped: …` per entry dropped, `decision <old> is now <new>` per moved entry and `<k> entries renumbered` |
+| `resolve` | at a rebase's stop where the log conflicts: settles it entry by entry from git's three sides (`<base>`'s entries, then the commit's own; never one twice) and stages it ("Two branches at once"); prints `decision <n> dropped: …` per trim kept and `resolved: …`; refuses outside a rebase and on an entry both sides changed |
+| `renumber` | after a rebase's log conflict, resolved to `<base>`'s entries and the branch's: the branch's own entries take the ids from `<base>`'s `Next` on, an entry `<base>` trimmed goes, and every reference to them the branch wrote follows, after the rebase and against a base that validates ("Two branches at once"); prints `decision <n> dropped: …` per entry dropped, `decision <old> is now <new>` per moved entry and `<k> entries renumbered` |
 | `check` | `OK`, or `PROBLEM: <the log's path in the vault>:<line>: <kind>: <detail>` lines, exit 1; the kinds `header`, `duplicate-id`, `id-on-main`, `trimmed-on-main`, `out-of-order`, `id-not-below-next`, `malformed-entry`, `malformed-status`, `dead-link`, `unknown-name`, `edited`, `removed` |
 
 `check`, `guard` and `pending` run in `just design-integrity-check` (# The integrity check), which the verify terminal

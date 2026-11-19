@@ -55,7 +55,7 @@ which installs and refreshes it), and comes from the map and the tree alone (`gi
 
 The graph is the primary's at the base, never this branch's. Every symbol and file it cites is read in the current
 checkout before it is cited: a symbol moved or gone is cited where it is now, or said to be gone; what this branch
-changed (`git diff $(git merge-base HEAD origin/main)`) is said as such, the graph knowing only the base. What the
+changed (`git diff $(git merge-base HEAD origin/<base>)`, `<base>` the `base` of `omc/config.yaml`) is said as such, the graph knowing only the base. What the
 graph does not show is not proof of absence.
 
 ## 4. The answer

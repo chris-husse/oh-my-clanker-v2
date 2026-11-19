@@ -26,6 +26,7 @@ class Layout {
 }
 
 const defaultLog = 'docs/decision-log.md';
+const defaultBase = 'main';
 const defaultQuestions = 'docs/reviews/';
 
 /// The [Layout] of the repository at [repo]; StateError on a config that is no YAML mapping, a key of the wrong
@@ -34,18 +35,9 @@ const defaultQuestions = 'docs/reviews/';
 Layout layoutOf(String repo) {
   final config = File(p.join(repo, 'omc', 'config.yaml'));
   Map paths = const {};
-  if (config.existsSync()) {
-    final Object? doc;
-    try {
-      doc = loadYaml(config.readAsStringSync());
-    } on YamlException catch (e) {
-      throw StateError('${config.path}: ${e.message}');
-    }
-    if (doc != null && doc is! Map) throw StateError('${config.path}: not a mapping');
-    final raw = doc is Map ? doc['paths'] : null;
-    if (raw != null && raw is! Map) throw StateError('${config.path}: paths is not a mapping');
-    if (raw is Map) paths = raw;
-  }
+  final raw = _configOf(config)['paths'];
+  if (raw != null && raw is! Map) throw StateError('${config.path}: paths is not a mapping');
+  if (raw is Map) paths = raw;
   String str(String key, String fallback) {
     final v = paths[key];
     if (v == null) return fallback;
@@ -85,4 +77,27 @@ Layout layoutOf(String repo) {
     log: slash < 0 ? norm : norm.substring(slash + 1),
   );
   return Layout(slash < 0 ? p.normalize(repo) : p.join(p.normalize(repo), label), label, scope);
+}
+
+/// The base branch of the repository at [repo]: `base` of its `omc/config.yaml` (`main` when the file or the key is
+/// missing); StateError on a config that is no YAML mapping or a `base` that is no branch name.
+String baseOf(String repo) {
+  final config = File(p.join(repo, 'omc', 'config.yaml'));
+  final v = _configOf(config)['base'];
+  if (v == null) return defaultBase;
+  if (v is! String || v.isEmpty) throw StateError('${config.path}: base is not a branch name');
+  return v;
+}
+
+/// The YAML mapping of [config] (empty when the file is missing); StateError when it is no YAML mapping.
+Map _configOf(File config) {
+  if (!config.existsSync()) return const {};
+  final Object? doc;
+  try {
+    doc = loadYaml(config.readAsStringSync());
+  } on YamlException catch (e) {
+    throw StateError('${config.path}: ${e.message}');
+  }
+  if (doc != null && doc is! Map) throw StateError('${config.path}: not a mapping');
+  return doc is Map ? doc : const {};
 }

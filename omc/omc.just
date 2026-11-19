@@ -29,6 +29,6 @@ design-integrity-check *ARGS:
 links-check:
     cd omc/skills/reconcile-links/tool && dart run bin/links_check.dart
 
-# Pin every link of the log and the question files whose target is gone to a commit on main where its target existed; prints how many, and what it could not pin
+# Pin every link of the log and the question files whose target is gone to a commit on the base branch (`base` of omc/config.yaml) where its target existed; prints how many, and what it could not pin
 pin-links:
     cd omc/skills/reconcile-links/tool && dart run bin/pin_links.dart

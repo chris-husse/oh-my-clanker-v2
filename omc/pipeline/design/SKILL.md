@@ -1,6 +1,6 @@
 ---
 name: design
-description: "The pipeline's design phase, entered only by the owner's typed /design once /brainstorm has committed the design doc: bring the branch onto main, harden the record, gather and check the decisions, commit, write the plan, then /implement unless ask_for_provider_handoff; no build, no test. /design <step-id> enters at that step."
+description: "The pipeline's design phase, entered only by the owner's typed /design once /brainstorm has committed the design doc: bring the branch onto the base branch, harden the record, gather and check the decisions, commit, write the plan, then /implement unless ask_for_provider_handoff; no build, no test. /design <step-id> enters at that step."
 disable-model-invocation: true
 ---
 
@@ -80,6 +80,8 @@ out in the next one; so are the configured paths, read from `omc/config.yaml`: `
 each written as a `':(glob)<glob>'` pathspec. The log is written only through `just decisions` and `/record-decision`. A
 commit stages its paths by name, `git add -- <path>…`, never `git add -A` or `git add .`, and its message ends with
 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 **The record.** `<record>` is the path `just omc record` prints (the `*-design.md` of `paths.specs` the branch added and
 committed since the merge-base). More than one: the one with the branch's slug, else the newest by its date prefix, said
@@ -95,9 +97,9 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter design && j
 
 ✓ It prints `<record>` (exit 0): on to `fresh`. `no record committed on this branch` (exit 1): stop, nothing else
 run, to the owner: "No design doc is committed on this branch; finish the brainstorm first (`/brainstorm`), then type
-`/design` when you call the design done." An `error:` (exit 2, no `origin/main`): to the owner, with the error.
+`/design` when you call the design done." An `error:` (exit 2, no `origin/<base>`): to the owner, with the error.
 
-## `fresh` — bring the branch onto main.
+## `fresh` — bring the branch onto `<base>`.
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter design && { [ -e "$(git rev-parse --git-path rebase-merge)" ] || [ -e "$(git rev-parse --git-path rebase-apply)" ]; } && echo 'rebase paused' || echo 'no rebase')
@@ -120,8 +122,8 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter design && {
    ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc git rebased-on; just omc impact)
    ```
 
-   `rebased on origin/main` and `no impact pending`: the rest is done, on to `harden`. Rebased with an old merge-base
-   printed (a rebase whose impact was not read): item 6. `behind origin/main by <k> commits`: item 4. An `error:` (the
+   `rebased on origin/<base>` and `no impact pending`: the rest is done, on to `harden`. Rebased with an old merge-base
+   printed (a rebase whose impact was not read): item 6. `behind origin/<base> by <k> commits`: item 4. An `error:` (the
    fetch failed): to the owner, with the error.
 4. **Before the rebase**, the tree must be clean, since the tool refuses a dirty one:
 
@@ -164,7 +166,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter design && {
 
    ```text
    old_base: <the old merge-base>
-   new_base: <git merge-base HEAD origin/main, or the new_base the owner took in item 5>
+   new_base: <git merge-base HEAD origin/<base>, or the new_base the owner took in item 5>
    phase: design
    ```
 
@@ -291,7 +293,7 @@ poses it).
   (an untracked page's whole text, as the second part prints it):
 
   ```bash
-  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff $(git merge-base HEAD origin/main) -- <page>; git ls-files --error-unmatch -- <page> >/dev/null 2>&1 || [ ! -e <page> ] || git diff --no-index -- /dev/null <page>)
+  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git diff $(git merge-base HEAD origin/<base>) -- <page>; git ls-files --error-unmatch -- <page> >/dev/null 2>&1 || [ ! -e <page> ] || git diff --no-index -- /dev/null <page>)
   ```
 
   The message names the page, shows that diff and says it will be restored from the merge-base; whether the change is
@@ -301,10 +303,10 @@ poses it).
   a page before it is applied:
 
   ```bash
-  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git cat-file -e $(git merge-base HEAD origin/main):<page> 2>/dev/null && echo 'merge-base has it' || echo 'merge-base lacks it')
+  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git cat-file -e $(git merge-base HEAD origin/<base>):<page> 2>/dev/null && echo 'merge-base has it' || echo 'merge-base lacks it')
   ```
 
-  The merge-base has it: `git restore --source=$(git merge-base HEAD origin/main) --staged --worktree -- <page>`. It
+  The merge-base has it: `git restore --source=$(git merge-base HEAD origin/<base>) --staged --worktree -- <page>`. It
   lacks it: `git rm -qf --cached --ignore-unmatch -- <page> && rm -f -- <page>`, each in the shell form above. The
   restore stages itself; it removes a change and edits nothing. Each restored page is then written down in the
   ignored file `.cache/omc/restored`, so that the green commit names it after a restart too (the removal of a page git

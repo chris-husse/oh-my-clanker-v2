@@ -1,13 +1,13 @@
 ---
 name: harden
-description: "Harden the design record section by section against the vault and the code it cites, fold every entry without a row, bring it in line with main's lags; edits the record only."
+description: "Harden the design record section by section against the vault and the code it cites, fold every entry without a row, bring it in line with the base branch's lags; edits the record only."
 ---
 
 # harden
 
 A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: it checks the design
 record section by section against the vault and the code it cites, folds into it every entry of the branch that has no
-row, brings it in line with what `main` brought, and ends with one `OUTCOME` line. It fixes what is wrong in the record
+row, brings it in line with what `<base>` brought, and ends with one `OUTCOME` line. It fixes what is wrong in the record
 and returns every doubt as a question: a ruling is never this terminal's, and what becomes of a question (asked, its
 ruling recorded, this terminal run again) is the orchestrator's. The log, the entry and the record's rows are
 `omc/tools/decisions/FORMAT.md` ("The entry", "The names `Affected` takes", "The integrity check").
@@ -25,6 +25,8 @@ committed by the orchestrator. It runs no build, no test and no gate; its only `
 
 **Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a
 command printed (`<start hash>`) is written out in the next one.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 ## 1. The record before
 
@@ -88,8 +90,8 @@ A passage an entry leaves unclear is a question in the report, with its options;
 
 ## 4. The lags and the problems
 
-- **Each `LAG` block of `lags`**: its "what has to follow" names the record's section that has to follow what `main`
-  changed; that section is rewritten to follow `main`'s rule or page, and the report names it. A lag that would change
+- **Each `LAG` block of `lags`**: its "what has to follow" names the record's section that has to follow what `<base>`
+  changed; that section is rewritten to follow `<base>`'s rule or page, and the report names it. A lag that would change
   what an entry of the branch rules is not followed here: the entry is the owner's, and it is a question.
 - **Each `PROBLEM:` line of `problems`**: a `record` line is folded (step 3, the entry it names). A `links-check` line
   in the record is fixed in the record: the link pointed at the heading, the file or the rule the vault holds now,

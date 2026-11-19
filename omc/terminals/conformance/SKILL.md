@@ -20,16 +20,18 @@ are `just omc record`, `just decisions list`, `just decisions show` and the read
 
 **Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a
 command printed (the merge-base, an id) is written out in the next one.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 ```bash
-(cd <root> && git merge-base HEAD origin/main && just omc record)
+(cd <root> && git merge-base HEAD origin/<base> && just omc record)
 ```
 
 The first line is the merge-base; the record given is one of the paths after it, or the outcome is `failed`.
 
 ## 1. The record against the code
 
-Read the record whole, then the branch's change, `git diff $(git merge-base HEAD origin/main)` (the branch is one
+Read the record whole, then the branch's change, `git diff $(git merge-base HEAD origin/<base>)` (the branch is one
 squashed commit by now; `--stat` first for its shape, then each file whole where a section is about it). For each
 section of the record:
 
@@ -53,7 +55,7 @@ applied entry, and `omc/tools/decisions/FORMAT.md` leaves the rest to a reader (
 matches the decision's words"). This part reads every decision of the branch against the record, the protected documents
 and the code.
 
-Run `just decisions list`: the log is trimmed of `main`'s entries at every rebase, so every line is an entry recorded
+Run `just decisions list`: the log is trimmed of `<base>`'s entries at every rebase, so every line is an entry recorded
 or applied on the branch. None: say "no decision on this branch; nothing to review" in the report, and this part has
 no finding.
 
@@ -62,7 +64,7 @@ Otherwise read the record's section "Decisions and the pages they change", and p
 1. **The record.** Its `Decision` against its row and the record's sections: does the record say what was ruled?
 2. **The pages planned and reached.** Its real `Affected` against the row's planned pages and rules: a page planned
    and not reached, or reached and not planned, is explained (by the entry or the record) or is a finding.
-3. **The pages.** `git diff $(git merge-base HEAD origin/main) -- <each page it reached>`, each page the file its real
+3. **The pages.** `git diff $(git merge-base HEAD origin/<base>) -- <each page it reached>`, each page the file its real
    `Affected` names resolve to (`omc/tools/decisions/FORMAT.md` › "The names `Affected` takes"; the branch is one
    squashed commit by now, so the `Decision <n>: …` subjects are gone): do the pages now say what the decision says, and
    nothing beyond it?

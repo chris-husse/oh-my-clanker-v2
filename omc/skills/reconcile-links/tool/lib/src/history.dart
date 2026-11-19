@@ -1,14 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'layout.dart';
 import 'text.dart';
 
-/// What git remembers: the commit that introduced each line of a file, the commits on main, and a file's text at a
-/// commit. Every answer is cached: the log has thousands of links.
+/// What git remembers: the commit that introduced each line of a file, the commits on main (the base branch, `base`
+/// of omc/config.yaml), and a file's text at a commit. Every answer is cached: the log has thousands of links.
 class GitHistory {
-  GitHistory(this.repoRoot, this.prefix);
+  GitHistory(this.repoRoot, this.prefix, {this.base = defaultBase});
   final String repoRoot;
   final String prefix; // the vault's path inside the repository, with a trailing slash ('docs/'), or ''
+  final String base; // the base branch's name
 
   final _blame = <String, List<String?>>{};
   final _shows = <String, String?>{};
@@ -17,20 +19,21 @@ class GitHistory {
   Set<String>? _mainCommits;
   String? _main;
 
-  /// For a vault inside a git repository; null when it is not.
+  /// For a vault inside a git repository, its base branch the repository's [baseOf]; null when it is in none.
   static GitHistory? of(String vaultRoot) {
     final top = Process.runSync('git', ['-C', vaultRoot, 'rev-parse', '--show-toplevel', '--show-prefix']);
     if (top.exitCode != 0) return null;
     final parts = (top.stdout as String).split('\n');
-    return GitHistory(parts[0].trim(), parts.length > 1 ? parts[1].trim() : '');
+    final root = parts[0].trim();
+    return GitHistory(root, parts.length > 1 ? parts[1].trim() : '', base: baseOf(root));
   }
 
   ProcessResult _git(List<String> args) => Process.runSync('git', ['-C', repoRoot, ...args], stdoutEncoding: utf8);
 
-  /// The main branch: `origin/main`, or the local `main` when there is no origin; null when neither exists.
+  /// The base branch: `origin/<base>`, or the local `<base>` when there is no origin's; null when neither exists.
   String? get main {
     if (_main != null) return _main!.isEmpty ? null : _main;
-    for (final ref in ['refs/remotes/origin/main', 'refs/heads/main']) {
+    for (final ref in ['refs/remotes/origin/$base', 'refs/heads/$base']) {
       if (_git(['rev-parse', '--verify', '-q', '$ref^{commit}']).exitCode == 0) return _main = ref;
     }
     _main = '';

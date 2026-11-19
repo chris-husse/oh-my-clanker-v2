@@ -32,7 +32,7 @@ int linksCheck(String repo, StringSink out) {
 }
 
 /// `just pin-links` over the repository at [repo]: pins the review files' links whose target is gone (pinLinks),
-/// prints how many and every link it could not pin; 1 when one is left, 2 without a main branch. A repository without
+/// prints how many and every link it could not pin; 1 when one is left, 2 without the base branch. A repository without
 /// the vault's folder has nothing to pin: `pinned 0 links`.
 int pinLinksIn(String repo, StringSink out, StringSink err) {
   final layout = layoutOf(repo);
@@ -42,7 +42,8 @@ int pinLinksIn(String repo, StringSink out, StringSink err) {
   }
   final git = GitHistory.of(layout.vault);
   if (git == null || git.main == null) {
-    err.writeln('pin-links: ${layout.vault} is not in a git repository with a main branch');
+    err.writeln('pin-links: ${layout.vault} is not in a git repository with the base branch ${baseOf(repo)} '
+        '(origin/<base> or <base>, base of omc/config.yaml)');
     return 2;
   }
   final r = pinLinks(Vault.git(layout.vault), git, layout.scope, label: layout.label);

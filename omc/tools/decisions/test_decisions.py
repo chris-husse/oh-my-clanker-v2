@@ -864,6 +864,21 @@ class GitInputsTest(unittest.TestCase):
         with self.assertRaisesRegex(decisions.RefError, 'no origin/main'):
             decisions.git_inputs(self.root, 'docs')
 
+    def test_the_merge_base_is_with_the_configs_base(self):
+        path = os.path.join(self.root, 'omc', 'config.yaml')
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text.replace('base: main\n', 'base: develop\n'))
+        self.commit('develop is the base')
+        self.git('update-ref', 'refs/remotes/origin/develop', 'HEAD')
+        self.commit('branch')
+        inputs = decisions.git_inputs(self.root, 'docs')
+        self.assertEqual(inputs.base, self.git('rev-parse', 'origin/develop').strip())
+        self.git('update-ref', '-d', 'refs/remotes/origin/develop')
+        with self.assertRaisesRegex(decisions.RefError, 'no origin/develop'):
+            decisions.git_inputs(self.root, 'docs')
+
 
 class ConfigTest(unittest.TestCase):
     """The log and the guarded pages from omc/config.yaml's paths, over omc_fixtures.Repo (origin/main its first

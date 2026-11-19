@@ -40,9 +40,9 @@ problem and list it in the End with the entry or the question, which `/review-de
       - `escape`: the target is outside the vault. Link a file in the vault that says the same, or write the path as
         text in a code span (in a protected document: a decision, above).
    - `unpinned` (a review file, a link whose target is gone): run `just pin-links`; it pins the link to the newest
-     commit on main where its target existed (`LINKS.md`). A link it lists as not pinnable never had its target on main:
-     fix the link so it resolves now.
-   - `pin` or `dead-pin`: the pin names no commit on main, or its target was not there at it. Remove the title
+     commit on `<base>` (the base branch, `base` of `omc/config.yaml`) where its target existed (`LINKS.md`). A link
+     it lists as not pinnable never had its target on `<base>`: fix the link so it resolves now.
+   - `pin` or `dead-pin`: the pin names no commit on `<base>`, or its target was not there at it. Remove the title
      (` "git:…"`); the edited line is this branch's, so the link must resolve now (fix it as a `dead-file` or
      `dead-heading` one when its target is gone).
       - `stale-rule` or `orphan-rule` (a story's `**Rules.**` line, `LINKS.md`): a `stale-rule` means the subtheme's

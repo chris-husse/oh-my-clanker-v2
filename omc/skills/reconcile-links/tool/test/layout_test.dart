@@ -57,6 +57,25 @@ void main() {
     });
   });
 
+  test("the base branch is `base` of omc/config.yaml: origin/<base>, else the local <base>", () {
+    put('omc/config.yaml', 'base: develop\nbranch_prefix: feature/\n');
+    put('docs/a.md', '# a\n');
+    git(['add', '-A']);
+    git(['commit', '-q', '-m', 'one']);
+    final one = git(['rev-parse', 'HEAD']);
+    git(['branch', 'develop']);
+    git(['update-ref', 'refs/remotes/origin/main', one]);
+    expect(GitHistory.of('${repo()}/docs')!.main, 'refs/heads/develop');
+    git(['update-ref', 'refs/remotes/origin/develop', one]);
+    final h = GitHistory.of('${repo()}/docs')!;
+    expect(h.main, 'refs/remotes/origin/develop');
+    expect(h.onMain(one), isTrue);
+    put('omc/config.yaml', 'branch_prefix: feature/\n');
+    expect(GitHistory.of('${repo()}/docs')!.main, 'refs/remotes/origin/main'); // no base: main, as config.py has it
+    put('omc/config.yaml', 'base: [develop]\n');
+    expect(() => GitHistory.of('${repo()}/docs'), throwsStateError);
+  });
+
   test('links-check over a repository with no docs/ prints OK and exits 0', () {
     put('README.md', '# A project\n');
     git(['add', '-A']);

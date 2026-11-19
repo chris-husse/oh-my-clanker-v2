@@ -23,6 +23,8 @@ under `.cache/shots/`, the commit message there, and the amend of the shots it j
 **Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a command
 printed (the merge-base, an id) is written out in the next one; so are the screenshots' globs, `paths.screenshots`:
 `<shots>…` is one `':(glob)<glob>'` pathspec per glob.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 ## 1. The list
 
@@ -30,7 +32,7 @@ With `paths.screenshots` empty there is no screenshot to judge: say "no screensh
 outcome is `clean` with `judged: 0`, no command run.
 
 ```bash
-(cd <root> && git merge-base HEAD origin/main && git diff --name-only $(git merge-base HEAD origin/main) -- <shots>… && git status --porcelain -- <shots>…)
+(cd <root> && git merge-base HEAD origin/<base> && git diff --name-only $(git merge-base HEAD origin/<base>) -- <shots>… && git status --porcelain -- <shots>…)
 ```
 
 The first line is the merge-base. The diff lists the shots changed since it, committed or not; the status lists the
@@ -71,7 +73,7 @@ every `/` as `.`.
   - the entries of the log that name that screen or its pages (`just decisions list`, then `just decisions show <n>`;
     the log holds the branch's entries only);
   - the record given (`just omc record` lists the branch's records);
-  - the branch's commits (`git log $(git merge-base HEAD origin/main)..HEAD`).
+  - the branch's commits (`git log $(git merge-base HEAD origin/<base>)..HEAD`).
 
 ## 3. The judgement
 

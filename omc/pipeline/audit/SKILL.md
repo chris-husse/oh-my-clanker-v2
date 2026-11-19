@@ -1,13 +1,13 @@
 ---
 name: audit
-description: "The pipeline's push gate, entered by /implement or typed: squash and rebase onto main, the three reviews, verify and the deferred questions, the owner's screenshot review, the description, the push. /audit <step-id> enters at that step."
+description: "The pipeline's push gate, entered by /implement or typed: squash and rebase onto the base branch, the three reviews, verify and the deferred questions, the owner's screenshot review, the description, the push. /audit <step-id> enters at that step."
 ---
 
 # audit
 
 The push gate of the `omc/` pipeline, in the owner's session (named so because a harness's built-in review command would
 shadow one named "review"): from the implemented branch to one described commit pushed. It squashes and rebases the
-branch onto `main` and reads what `main` brought, runs the three reviews and carries their findings through, builds and
+branch onto `<base>` and reads what `<base>` brought, runs the three reviews and carries their findings through, builds and
 verifies, takes the owner through every changed screenshot (`paths.screenshots` of `omc/config.yaml`; none configured,
 nothing to take them through), writes the description into the commit and pushes. A rebase happens here and in
 `/design`'s `fresh` only; ▣ verify runs here only, in `verify`. The log (`paths.decision_log`), the entry and the
@@ -19,7 +19,7 @@ record a tool wrote, never from what the session remembers, and whatever the own
 written to a file under `.cache/omc/`. Whatever the step entered, `just omc enter audit` runs first (it writes
 `.cache/omc/current`, which puts this skill back into a compacted session). `/audit <step-id>` enters at that step;
 `/audit` alone, or with anything that is not one of its step ids, begins at `rebase`. The branch stays one commit over
-`main` from the squash in `rebase` to the push: every later change is amended into it.
+`<base>` from the squash in `rebase` to the push: every later change is amended into it.
 
 **Terminals and tools.** ▣ (a terminal) and ✓ (a tool check). A terminal is run as: `just omc models <role>` (the role
 is written at each call), then one fresh agent, `subagent_type: general-purpose`, with that model and effort where the
@@ -67,13 +67,15 @@ is written out in the next one; so are the configured paths, read from `omc/conf
 The log is written only through `just decisions` and `/record-decision`. A commit stages its paths by name,
 `git add -- <path>…`, never `git add -A` or `git add .`; a new commit's message ends with
 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 **The record and the plan.** `<record>` is the path `just omc record` prints (the `*-design.md` of `paths.specs` the
 branch added and committed since the merge-base); more than one: the one with the branch's slug, else the owner says
 which. `<plan>` is the path `just omc plan` prints, the plan ▣ task reads.
 
 **The entry**, whatever step was entered (`/audit`, `/audit review`, …), runs first. A paused rebase first, since it
-leaves `HEAD` on `main`'s tip with the branch's commit not replayed, and `just omc record` would find nothing:
+leaves `HEAD` on `<base>`'s tip with the branch's commit not replayed, and `just omc record` would find nothing:
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter audit; { [ -e "$(git rev-parse --git-path rebase-merge)" ] || [ -e "$(git rev-parse --git-path rebase-apply)" ]; } && echo 'rebase paused' || echo 'no rebase')
@@ -89,7 +91,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc record; just omc 
 
 ✓ `just omc record` prints `<record>` (exit 0); `no record committed on this branch` (exit 1): stop, to the owner: "No
 design record is committed on this branch; run `/design` and `/implement` first." An `error:` (exit 2, no
-`origin/main`): to the owner, with the error. `just omc plan` prints `<plan>`. Then the step entered, or `rebase`
+`origin/<base>`): to the owner, with the error. `just omc plan` prints `<plan>`. Then the step entered, or `rebase`
 item 5 when the entry runs again after a paused rebase (the impact reading, the check and `impact --done` come
 first, whatever step was entered).
 
@@ -139,7 +141,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git status --porcelain --u
 branch's one commit, which keeps its message. The tree does not change, so a pass or a review that held still holds:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git reset --soft $(git rev-list --reverse $(git merge-base HEAD origin/main)..HEAD | head -1) && git commit --amend --no-edit -q && just omc git one-commit)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git reset --soft $(git rev-list --reverse $(git merge-base HEAD origin/<base>)..HEAD | head -1) && git commit --amend --no-edit -q && just omc git one-commit)
 ```
 
 **A fix** (a finding of the reviews, a lag of the impact reading, a comment, the owner's word on a shot) is ▣ task,
@@ -199,7 +201,7 @@ past. Its report is shown to the owner; then "One commit again".
   inline now (its `/pose-questions` takes the question to them), then the gate; their skip of the gate (written and
   checked as under `failed`, the question left open for `/review-decisions`); or `/audit` stopped here.
 
-## `rebase` — squash and rebase the branch onto main.
+## `rebase` — squash and rebase the branch onto `<base>`.
 
 1. **A rebase paused**: the entry (above) has sent it to item 4 already, and after it, with `<record>` and `<plan>`
    read again, to item 5.
@@ -209,7 +211,7 @@ past. Its report is shown to the owner; then "One commit again".
    ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc git one-commit; just omc git rebased-on; just omc gate passed check; just omc impact; echo "impact: exit $?")
    ```
 
-   `1 commits over the merge-base`, `rebased on origin/main`, `passed:` (or `skipped by the owner`) and
+   `1 commits over the merge-base`, `rebased on origin/<base>`, `passed:` (or `skipped by the owner`) and
    `impact: exit 1` (no impact pending; the rebase terminal's `current` says nothing of one): the rest is done, on to
    `review`. Otherwise item 3. An `error:` (the fetch failed): to the owner, with the error.
 3. **The clean tree** (above), then ✓ `just omc git clean`: `clean`, item 4; its lines are paths that go to the owner,
@@ -222,7 +224,7 @@ past. Its report is shown to the owner; then "One commit again".
    answer: none
    ```
 
-   It squashes the branch into one commit, rebases it onto `origin/main`, settles a conflict of the log at each stop
+   It squashes the branch into one commit, rebases it onto `origin/<base>`, settles a conflict of the log at each stop
    by `just decisions resolve`, then runs `renumber`, `trim` and the log's `check`, and amends what they changed.
    - `rebased` or `current`: ✓ `just omc git one-commit` and `just omc git rebased-on`; either false: a hard stop.
      Then item 5, whatever the word.
@@ -243,14 +245,14 @@ past. Its report is shown to the owner; then "One commit again".
 
    ```text
    old_base: <the old merge-base>
-   new_base: <git merge-base HEAD origin/main, or the new_base the owner took in item 4>
+   new_base: <git merge-base HEAD origin/<base>, or the new_base the owner took in item 4>
    phase: audit
    ```
 
    - `none`: item 6.
    - `found` (`lags`, `conflicts`), taken as reported. Before any is asked, the branch's entries (`just decisions list`,
      `just decisions show <n>`): a block an entry already rules (recorded at this reading before a restart, its
-     `Context` naming `main`'s side of it) is named with that entry and not taken again. First each `CONFLICT` block,
+     `Context` naming `<base>`'s side of it) is named with that entry and not taken again. First each `CONFLICT` block,
      one at a time (`conflict 1 of 2`), taken as "Talking to the owner" says for a design doubt, its pick the answer
      weighed first; a ruling is recorded through `/record-decision` (an entry that replaces one of the branch's says
      `replaces decision <n>` in its `Context`). Then each `LAG` block (`lag 1 of 3`): one in code is followed by "A
@@ -259,7 +261,7 @@ past. Its report is shown to the owner; then "One commit again".
      a `PENDING: decision <n> recorded, not applied` line (the rulings just recorded) → "`/review-decisions` inline",
      its pose skipped; a `PENDING: … is open` line (a question a fix collected) waits for `verify`.
    - `failed`: to the owner, with its reason; the mark stays.
-6. **The check**, unless `just omc gate passed check` holds: ▣ check as in "A gate", `why: after the rebase onto main`.
+6. **The check**, unless `just omc gate passed check` holds: ▣ check as in "A gate", `why: after the rebase onto <base>`.
    - `passed` (`attempts`): ✓ `just omc gate passed check`; `not passed`: a hard stop.
 7. **The mark removed**, once the reading's conflicts are ruled and its lags handled, and also when no ▣ impact ran but
    a mark is there, or it would stay and this step would never skip again:
@@ -279,7 +281,7 @@ Skip when `just omc reviewed` holds (`reviewed at <head>`): on to `verify`.
    ▣ screens-judge (every changed shot, committed or regenerated, against the entry, record section or commit that
    explains it; it amends the explained and cosmetic ones into the one commit and leaves the broken and unexplained in
    the tree; with `paths.screenshots` empty it judges nothing and returns `clean`), ▣ architecture (the branch's code
-   against the project's architecture documents and the code `main` brought). Before ▣ screens-judge nothing is staged
+   against the project's architecture documents and the code `<base>` brought). Before ▣ screens-judge nothing is staged
    (it amends).
    - `clean` (its Minor findings listed) or `findings` (`critical`, `important`, `minor`, and screens-judge's `judged`),
      taken as reported: each `FINDING` block is kept for item 2. After ▣ screens-judge, ✓ `just omc git one-commit`;
@@ -316,7 +318,7 @@ Skip when `just omc reviewed` holds (`reviewed at <head>`): on to `verify`.
    `/review-decisions` of this step (the clean tree's item 2); the next ▣ verify regenerates them. The fixes of item 2
    then run one at a time.
 4. **The new files `.gitnexusignore` should name:** for every file
-   `git diff --name-only --diff-filter=A $(git merge-base HEAD origin/main)` lists, a new directory or file that is
+   `git diff --name-only --diff-filter=A $(git merge-base HEAD origin/<base>)` lists, a new directory or file that is
    generated code, recorded data, a library or build output (judged by the file's content) gets a pattern in
    `.gitnexusignore`, under that kind's heading where the file has one, amended into the branch's one commit by name
    (`git add -- .gitnexusignore && git commit --amend --no-edit -- .gitnexusignore`). It never gates: no finding, no
@@ -363,7 +365,7 @@ Skip when `just omc gate passed verify` holds: on to `push`.
    Otherwise every shot the branch changed, from the commit:
 
    ```bash
-   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git merge-base HEAD origin/main && git diff --name-only $(git merge-base HEAD origin/main) HEAD -- <shots>…; echo 'shots tree:'; git ls-files -s -- <shots>… | git hash-object --stdin; cat .cache/omc/shots-accepted 2>/dev/null)
+   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git merge-base HEAD origin/<base> && git diff --name-only $(git merge-base HEAD origin/<base>) HEAD -- <shots>…; echo 'shots tree:'; git ls-files -s -- <shots>… | git hash-object --stdin; cat .cache/omc/shots-accepted 2>/dev/null)
    ```
 
    The first line is `<merge-base>`. The two lines after `shots tree:` equal: they accepted these very shots before a
@@ -418,7 +420,7 @@ Skip when `just omc gate passed verify` holds: on to `push`.
    ```
 
    - `git clean` false: the clean tree (changed shots in it: back to `review`), then this item again.
-   - `git one-commit` or `git rebased-on` false (`main` moved, or a commit was added): back to `rebase`.
+   - `git one-commit` or `git rebased-on` false (`<base>` moved, or a commit was added): back to `rebase`.
    - `reviewed` false: back to `review`.
    - `gate passed verify` false: back to `verify`.
 5. **The push.** The owner authorized it by typing `/design` (the run from there to the push) or `/audit`, and the
@@ -448,7 +450,7 @@ Skip when `just omc gate passed verify` holds: on to `push`.
 ## Why the back-links are safe
 
 `push` trusts nothing that came before it: it asks the five questions again, and "Is it done" answers each from the
-tree of that moment. A rebase onto a moved `main` therefore walks the whole gate again, because what `main` brought can
+tree of that moment. A rebase onto a moved `<base>` therefore walks the whole gate again, because what `<base>` brought can
 change rulings and the design; a squash or an amended message walks nothing again.
 
 ## Never

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The decision log's tool: the log at `paths.decision_log` of omc/config.yaml, the one log, and its only writer. The
 guarded pages (every file `paths.protected` matches) change only through an entry of the log applied on the branch;
-`guard` proves it against the merge-base with origin/main, comparing the pages' normalized text (what the link tools
-write without a decision is stripped). The vault is the top folder of the log's path (docs/ by default): the tool
-works with paths relative to it (`configure`). With no log and no protected page it is idle: every read verb prints
-nothing and exits 0. The entry form, the names `Affected` takes and the rules of `check` and `trim` are
+`guard` proves it against the merge-base with origin/<base> (`base` of omc/config.yaml; "main" below is that base),
+comparing the pages' normalized text (what the link tools write without a decision is stripped). The vault is the top
+folder of the log's path (docs/ by default): the tool works with paths relative to it (`configure`). With no log and
+no protected page it is idle: every read verb prints nothing and exits 0. The entry form, the names `Affected` takes and the rules of `check` and `trim` are
 omc/tools/decisions/FORMAT.md; every link the tool writes follows docs/LINKS.md, relative to the log. git is read
 only in `git_inputs`, renumber's reads (`operation_in_progress`, `branch_files`, `base_refs`) and `committed_heads`
 (update's and remove's); every other function takes texts.
@@ -1051,7 +1051,7 @@ def remove_decision(vault, log, n, heads, refs=(), head_next=None):
 
 @dataclass
 class Inputs:
-    base: str            # git merge-base HEAD origin/main
+    base: str            # git merge-base HEAD origin/<base>, <base> the `base` of omc/config.yaml
     head_log: str | None
     base_log: str | None
     changes: dict        # vault path -> (base text | None, working text | None), guarded candidates only
@@ -1071,9 +1071,13 @@ def git_inputs(repo, docs):
     def git(*args):
         return subprocess.run(['git', '-C', repo, *args], capture_output=True)
 
-    r = git('merge-base', 'HEAD', 'origin/main')
+    try:
+        branch = config.load(repo).base
+    except config.Refused as e:
+        raise RefError(str(e)) from None
+    r = git('merge-base', 'HEAD', f'origin/{branch}')
     if r.returncode != 0:
-        raise RefError('no origin/main: git fetch origin')
+        raise RefError(f'no origin/{branch}: git fetch origin')
     base = r.stdout.decode().strip()
     prefix = '' if docs in ('', '.') else docs.rstrip('/') + '/'
     specs = [f':(glob){g}' for g in PROTECTED]

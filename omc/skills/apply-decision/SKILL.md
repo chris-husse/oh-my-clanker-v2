@@ -24,6 +24,8 @@ out). The log is written only through `just decisions` (`just decisions <subcomm
 `add-decision`, `apply-decision`, `update`, `remove`, `show`, `list`, `pending`, `guard`, `trim`, `resolve`, `renumber`
 and `check`, no other. A text that goes into a command (a title, a commit body) travels in a shell variable, never
 pasted into the command, so a backtick or a `$` in it is not read by the shell.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 **Talking to the owner.** Run on the owner's word, every message to them opens with progress: done of total and what is
 ahead (`Step 3 of 8: 2 of 4 pages edited; then the mark, the guard and the commit`). Every question shows what each
@@ -127,8 +129,8 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions guard)
 
 It must name none of the files this step changed. An `UNBACKED:` line for another file belongs to another entry:
 report it, do not fix it. A line for one of yours means a name in step 5 missed it: stop and report it, with no
-commit; the entry is applied and the log is never edited by hand, so the caller decides. A missing `origin/main`
-is `error: no origin/main: git fetch origin`: fetch, then run the guard again.
+commit; the entry is applied and the log is never edited by hand, so the caller decides. A missing `origin/<base>`
+is `error: no origin/<base>: git fetch origin`: fetch, then run the guard again.
 
 ## 7. Commit
 

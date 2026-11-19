@@ -8,7 +8,7 @@ description: "The pipeline's implementation phase, entered by /design or typed: 
 The implementation phase of the `omc/` pipeline, in the owner's session: from a committed design record to an
 unpublished branch of committed work, and nothing else. It writes the plan when `/design` did not, builds its tasks one
 at a time, each gated as the plan's `Gate:` line says (▣ check, or ▣ build and the omc tool tests), and carries the
-decisions of the build through; then it hands the run on to `/audit`. It never rebases (the branch moves onto `main`
+decisions of the build through; then it hands the run on to `/audit`. It never rebases (the branch moves onto `<base>`
 only in `/design`'s `fresh` and `/audit`'s `rebase`) and never runs `/verify` (that is `/audit verify`'s). The plan rule
 is `omc/terminals/write-plan/SKILL.md`'s; the log (`paths.decision_log` of `omc/config.yaml`), the entry and the
 question file are `omc/tools/decisions/FORMAT.md`.
@@ -65,6 +65,8 @@ commit) is written out in the next one; so are the configured paths, read from `
 log is written only through `just decisions` and `/record-decision`. A commit stages its paths by name,
 `git add -- <path>…`, never `git add -A` or `git add .`, and its message ends with
 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
+in each command; `origin/<base>` is its remote branch.
 
 **The record and the plan.** `<record>` is the path `just omc record` prints (the `*-design.md` of `paths.specs` the
 branch added and committed since the merge-base); more than one: the one with the branch's slug, else the newest by its
@@ -98,7 +100,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter implement &
 
 ✓ It prints `<record>` (exit 0): on to `plan`. `no record committed on this branch` (exit 1): stop, to the owner: "No
 design record is committed on this branch; finish the brainstorm (`/brainstorm`) and type `/design` first." An `error:`
-(exit 2, no `origin/main`): to the owner, with the error.
+(exit 2, no `origin/<base>`): to the owner, with the error.
 
 ## `plan` — write the plan from the record, when `/design` did not.
 
