@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The decision log's tool: docs/reviews/design-decision-log.md, the one log, and its only writer. The guarded pages
-(every *.md under docs/architecture, docs/design, docs/screens and docs/stories, and
-docs/architecture/objects/port.yaml) change only through an entry of the log applied on the branch; `guard` proves
-it against the merge-base with origin/main, comparing the pages' normalized text (what the link tools write without a
-decision is stripped). The entry form, the names `Affected` takes and the rules of `check` and `trim` are
-src/tools/decision-log/FORMAT.md; every link the tool writes follows docs/LINKS.md, relative to the log. git is read
+"""The decision log's tool: the log at `paths.decision_log` of omc/config.yaml, the one log, and its only writer. The
+guarded pages (every file `paths.protected` matches) change only through an entry of the log applied on the branch;
+`guard` proves it against the merge-base with origin/main, comparing the pages' normalized text (what the link tools
+write without a decision is stripped). The vault is the top folder of the log's path (docs/ by default): the tool
+works with paths relative to it (`configure`). With no log and no protected page it is idle: every read verb prints
+nothing and exits 0. The entry form, the names `Affected` takes and the rules of `check` and `trim` are
+omc/tools/decisions/FORMAT.md; every link the tool writes follows docs/LINKS.md, relative to the log. git is read
 only in `git_inputs`, renumber's reads (`operation_in_progress`, `branch_files`, `base_refs`) and `committed_heads`
 (update's and remove's); every other function takes texts.
 Run from the repository root: `just decisions <subcommand> ...` (`just decisions --help`)."""
@@ -20,9 +21,14 @@ from dataclasses import dataclass, field
 from enum import Enum
 from urllib.parse import unquote
 
-LOG = 'reviews/design-decision-log.md'   # relative to the vault, docs/
-GUARDED_DIRS = ('architecture/', 'design/', 'screens/', 'stories/')
-GUARDED_DATA = frozenset({'architecture/objects/port.yaml'})
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # omc/tools; python -I leaves it off
+import config  # noqa: E402
+
+# What omc/config.yaml's paths make of the tool, set by `configure` (on import, the default paths): the vault
+# (repo-relative, '' or ending with `/`), the log relative to it, the globs of the guarded pages (repo-relative), the
+# folder of the question files and the folder of the records (repo-relative, ending with `/`)
+VAULT = LOG = PROTECTED = QUESTIONS = SPECS = None
+READ_VERBS = ('check', 'guard', 'pending', 'list')  # what an idle tool (no log, no protected page) answers silently
 FIELDS = ['Context', 'Decision', 'Automated', 'Affected', 'Source', 'Status']
 ENTRY_RE = re.compile(r'^### (\d+) (.+?)\s*$')
 FIELD_RE = re.compile(r'^\*\*(' + '|'.join(FIELDS) + r')\.\*\* ?(.*)$')
@@ -186,9 +192,58 @@ def headings_of(text):
 
 # ------------------------------------------------------------------------------------------------ the guarded pages
 
+def configure(paths, vault=None):
+    """Sets the tool's paths from [paths] (config.Paths): the vault is [vault] (repo-relative; --docs) or else the top
+    folder of the log's path (the repository's root for a log there), the log relative to it. RefError when the log
+    lies outside the vault."""
+    global VAULT, LOG, PROTECTED, QUESTIONS, SPECS
+    if vault is None:
+        vault = paths.decision_log.partition('/')[0] if '/' in paths.decision_log else ''
+    vault = posixpath.normpath(vault) if vault else '.'
+    log = posixpath.relpath(posixpath.normpath(paths.decision_log), vault)
+    if log == '..' or log.startswith('../'):
+        raise RefError(f'the log {paths.decision_log} is outside the vault {vault}/')
+    VAULT, LOG = ('' if vault == '.' else vault + '/'), log
+    PROTECTED, QUESTIONS, SPECS = tuple(paths.protected), paths.questions, paths.specs
+
+
+configure(config.Paths())
+
+
+def configured(docs=None):
+    """The vault's folder, the tool configured (`configure`) from the omc/config.yaml of the repository holding the
+    working directory, or with [docs] (--docs) the nearest folder above it that holds omc/config.yaml. RefError when
+    there is no repository, no such config or the config is refused."""
+    if docs is None:
+        here = repo_of(os.getcwd())
+        if here is None:
+            raise RefError(f'{os.getcwd()} is in no git repository')
+        root = here[0]
+    else:
+        root = os.path.realpath(docs)
+        while not os.path.isfile(os.path.join(root, 'omc', 'config.yaml')):
+            if os.path.dirname(root) == root:
+                raise RefError(f'no omc/config.yaml in {docs} or above it')
+            root = os.path.dirname(root)
+    try:
+        paths = config.load(root).paths
+    except config.Refused as e:
+        raise RefError(str(e)) from None
+    if docs is None:
+        configure(paths)
+        return os.path.join(root, VAULT)
+    configure(paths, os.path.relpath(os.path.realpath(docs), root).replace(os.sep, '/'))
+    return docs
+
+
+def guarded(path):
+    """Whether a repo-relative path is one of the guarded pages: `paths.protected` matches it."""
+    return config.matches(path, PROTECTED)
+
+
 def is_guarded(path):
-    """Whether a vault path is one of the guarded pages (D1): a Markdown file of the four folders, or port.yaml."""
-    return path in GUARDED_DATA or (path.endswith('.md') and path.startswith(GUARDED_DIRS))
+    """Whether a vault path is one of the guarded pages (guarded)."""
+    return guarded(posixpath.normpath(VAULT + path))
 
 
 def normalize(path, text):
@@ -211,7 +266,7 @@ class Resolved:
 
 
 class Vault:
-    """The Markdown files under docs/, and the names `Affected` takes that need an index: the stories by id (from the
+    """The Markdown files under the vault, and the names `Affected` takes that need an index: the stories by id (from the
     level-3 and level-4 headings of stories/*.md), the rules by id and the subthemes by id (from the theme files
     design/T<nn>-*.md)."""
 
@@ -266,7 +321,7 @@ class Vault:
 
     @staticmethod
     def inside(path):
-        """path normalised to a posix path relative to the vault, or None when it leaves docs/ (absolute or ../)."""
+        """path normalised to a posix path relative to the vault, or None when it leaves the vault (absolute or ../)."""
         if os.path.isabs(path):
             return None
         norm = posixpath.normpath(path)
@@ -309,7 +364,7 @@ class Vault:
                 return Resolved(f, name)
         else:
             path, _, heading = name.partition('#')
-            path = path[5:] if path.startswith('docs/') else path
+            path = path[len(VAULT):] if VAULT and path.startswith(VAULT) else path
             if is_guarded(path) and not heading and exists(path):
                 return Resolved(path, path)
             if is_guarded(path) and heading and self.has_heading(path, decode_anchor(heading)):
@@ -321,9 +376,9 @@ class Vault:
         """A Source reference, a vault path with a heading (a question of a question file, an item of a review file, a
         section of a record), as the link the entry writes; its text is the heading's id when it starts with one."""
         path, _, heading = ref.strip().partition('#')
-        path = self.inside(path[5:] if path.startswith('docs/') else path)
+        path = self.inside(path[len(VAULT):] if VAULT and path.startswith(VAULT) else path)
         if path is None:
-            raise RefError(f'a link may not leave docs/: {ref}')
+            raise RefError(f'a link may not leave the vault {VAULT or "./"}: {ref}')
         if not self.is_file(path):
             raise RefError(f'no such file: {path}')
         if not heading:
@@ -510,7 +565,7 @@ def guard(vault, changes, log_now, log_base):
             continue
         naming = [e for e in log_now.order if p in affected_files(vault, e, gone)]
         why = ', '.join(f'{e.n} {"applied on main" if e.status == Status.APPLIED else e.status.value}' for e in naming) or 'no entry names it'
-        out.append(f'UNBACKED: docs/{p}: changed since the merge-base and no entry applied on this branch names it ({why}); '
+        out.append(f'UNBACKED: {VAULT}{p}: changed since the merge-base and no entry applied on this branch names it ({why}); '
                    'an entry recorded for it is applied through /review-decisions; otherwise the owner is asked (/answer-doubt)')
     return out
 
@@ -521,7 +576,7 @@ def unapplied(log):
 
 
 def open_questions(question_files):
-    """question_files: vault path -> text of every docs/reviews/*.md. One line per open question of a question file (P7)."""
+    """question_files: vault path -> text of every question file (question_files). One line per open question of a question file (P7)."""
     out = []
     for path, text in sorted(question_files.items()):
         lines = text.split('\n')
@@ -533,7 +588,7 @@ def open_questions(question_files):
             if m:
                 q = (m.group(1), m.group(2), i)
             elif q and line.strip() == '**Status.** open':
-                out.append(f'PENDING: docs/{path}:{q[2]}: {q[0]} {q[1]} is open')
+                out.append(f'PENDING: {VAULT}{path}:{q[2]}: {q[0]} {q[1]} is open')
     return out
 
 
@@ -682,7 +737,7 @@ def renumber(log_now, log_base, branch_files, base_refs=()):
     Returns (the log's lines, path -> text of each file changed, [(old, new)] of the ids that moved, [the ids
     dropped])."""
     if any(CONFLICT_RE.match(line) for line in log_now.lines):
-        raise RefError(f'docs/{LOG} still holds conflict markers: resolve it to main\'s entries and this branch\'s first')
+        raise RefError(f'{VAULT}{LOG} still holds conflict markers: resolve it to main\'s entries and this branch\'s first')
     if log_base.next is None and log_base.entries:
         raise RefError('the log at the merge-base holds entries and no "Next: <n>"')
     problems = validate_base(log_base, base_refs)
@@ -899,7 +954,7 @@ def add_decision(vault, log, title, context, decision, affected=(), source=None,
     """Appends entry `### <Next>` with Status recorded today and advances the header's Next; returns the id. Refuses a
     missing title, context or decision, any name or source that resolves to nothing, and a header without Next."""
     if log.next is None:
-        raise RefError(f'the header of docs/{LOG} holds no "Next: <n>"')
+        raise RefError(f'the header of {VAULT}{LOG} holds no "Next: <n>"')
     title, context, decision = _clean(title, 'title'), _clean(context, 'context'), _clean(decision, 'decision')
     fields = {
         'Context': link_mentions(vault, context),
@@ -1001,7 +1056,8 @@ class Inputs:
 def git_inputs(repo, docs):
     """Every git read of the tool (P4): the merge-base, the log at HEAD and at the merge-base, the log at every
     commit of main up to the merge-base that changed it (what main trimmed: main_log), and the guarded pages that
-    differ from the merge-base (tracked: git diff against the working tree; untracked: ls-files --others).
+    differ from the merge-base (tracked: git diff against the working tree; untracked: ls-files --others), the
+    globs of `paths.protected` as git's pathspecs (none: no page is guarded, git is not asked).
     repo: the repository's root; docs: the vault's path relative to it."""
     def git(*args):
         return subprocess.run(['git', '-C', repo, *args], capture_output=True)
@@ -1011,9 +1067,11 @@ def git_inputs(repo, docs):
         raise RefError('no origin/main: git fetch origin')
     base = r.stdout.decode().strip()
     prefix = '' if docs in ('', '.') else docs.rstrip('/') + '/'
-    specs = [f':(glob){prefix}{d}**/*.md' for d in GUARDED_DIRS] + [prefix + p for p in sorted(GUARDED_DATA)]
+    specs = [f':(glob){g}' for g in PROTECTED]
     paths = set()
     for args in (('diff', '-z', '--name-only', '--no-renames', base, '--'), ('ls-files', '-z', '--others', '--exclude-standard', '--')):
+        if not specs:
+            break
         r = git(*args, *specs)
         if r.returncode != 0:
             raise RefError(f'git {args[0]} failed: {r.stderr.decode().strip()}')
@@ -1021,7 +1079,7 @@ def git_inputs(repo, docs):
     changes = {}
     for p in sorted(paths):
         rel = p[len(prefix):]
-        if not is_guarded(rel):
+        if not p.startswith(prefix) or not is_guarded(rel):
             continue
         full = os.path.join(repo, p)
         now = None
@@ -1130,8 +1188,9 @@ def tree_refs(repo):
 
 
 def _grep_refs(repo, args, rev):
+    log_anchor = re.sub(r'([.^$*+?()\[\]{}|\\])', r'\\\1', posixpath.basename(LOG)) + '#[0-9]'  # a link to an entry, ERE
     r = subprocess.run(['git', '-C', repo, '-c', 'core.quotePath=false', 'grep', '-n', '-I', *args, '-E', '-e',
-                        r'[Dd]ecisions?[[:space:]]+[0-9]', '-e', r'design-decision-log\.md#[0-9]', *([rev] if rev else []), '--'],
+                        r'[Dd]ecisions?[[:space:]]+[0-9]', '-e', log_anchor, *([rev] if rev else []), '--'],
                        capture_output=True)
     if r.returncode not in (0, 1):
         raise RefError(f'git grep failed: {r.stderr.decode().strip()}')
@@ -1171,8 +1230,10 @@ def repo_of(docs):
 
 
 def question_files(vault):
-    """vault path -> text of every docs/reviews/*.md (not its subfolders)."""
-    return {f: vault.text(f) for f in vault.files if f.startswith('reviews/') and '/' not in f[len('reviews/'):]}
+    """vault path -> text of every question file: each *.md directly in `paths.questions` (not its subfolders), the
+    log aside."""
+    return {f: vault.text(f) for f in vault.files
+            if f != LOG and (VAULT + f).startswith(QUESTIONS) and '/' not in (VAULT + f)[len(QUESTIONS):]}
 
 
 def _split(value):
@@ -1194,7 +1255,8 @@ def main(argv=None):
     if hasattr(signal, 'SIGPIPE'):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `just decisions list | head -3` ends quietly
     parser = argparse.ArgumentParser(prog='decisions', description=__doc__.split('\n')[0])
-    parser.add_argument('--docs', default=None, help='the vault (default: <repo>/docs)')
+    parser.add_argument('--docs', default=None, help="the vault (default: the top folder of omc/config.yaml's "
+                                                     'paths.decision_log)')
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('add-decision', help='append an entry ### <Next> with Status recorded today; prints its id')
     p.add_argument('--title', required=True)
@@ -1231,8 +1293,6 @@ def main(argv=None):
                                     "the branch wrote; refuses mid-rebase and against a base that does not validate")
     sub.add_parser('check', help='the log parses, ids, fields, names and links are sound, no applied entry changed; exit 1 when not')
     args = parser.parse_args(argv)
-    docs = args.docs or os.path.join(subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True,
-                                                    check=True).stdout.strip(), 'docs')
     vault = log = None
 
     def inputs():
@@ -1246,9 +1306,11 @@ def main(argv=None):
         repo = repo_of(vault.root)
         return deleted(git_inputs(*repo).changes) if repo else frozenset()
     try:
-        vault = Vault(docs)  # a story, rule or subtheme defined twice is a refusal, not a crash
+        vault = Vault(configured(args.docs))  # a story, rule or subtheme defined twice is a refusal, not a crash
         if not vault.is_file(LOG):
-            raise RefError(f'no such log: docs/{LOG}')
+            if not PROTECTED and args.command in READ_VERBS:
+                return 0  # idle: no log, no protected page
+            raise RefError(f'no such log: {VAULT}{LOG}')
         log = parse_log(vault.text(LOG))
         if args.command == 'add-decision':
             print(add_decision(vault, log, args.title, args.context, args.decision, _split(args.affected), args.source,
@@ -1303,7 +1365,7 @@ def main(argv=None):
             text, said = resolve_log(git_show(repo[0], ':1', path), git_show(repo[0], ':2', path),
                                      git_show(repo[0], ':3', path)) if unmerged(repo[0], path) else (None, None)
             if text is None:
-                raise RefError(f'docs/{LOG} is not in conflict: nothing to resolve')
+                raise RefError(f'{VAULT}{LOG} is not in conflict: nothing to resolve')
             write_log(vault, text.rstrip('\n').split('\n'))
             r = subprocess.run(['git', '-C', repo[0], 'add', '--', path], capture_output=True, text=True)
             if r.returncode != 0:

@@ -1,6 +1,6 @@
-# src/tools/decision-log/test_integrity.py
-"""Tests of src/tools/decision-log/integrity.py. Run from the repository root:
-UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache src/tools/decision-log/test_integrity.py
+# omc/tools/decisions/test_integrity.py
+"""Tests of omc/tools/decisions/integrity.py. Run from the repository root:
+UV_PROJECT_ENVIRONMENT=.cache/venv uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/decisions/test_integrity.py
 Every check takes texts: the tests pass the logs, the changes, the records and the links' lines in, no git, but for
 GitRepoTest."""
 import contextlib
@@ -240,6 +240,22 @@ class NoRepositoryTest(unittest.TestCase):
                                capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout), (2, ''), r.stderr)
         self.assertTrue(r.stderr.startswith('error: ') and r.stderr.endswith(' is in no git repository\n'), r.stderr)
+
+
+class DormantTest(unittest.TestCase):
+    def test_integrity_dormant(self):
+        """A repository with no log and `protected: []` (omc_fixtures.Repo): nothing to check, exit 0, silent."""
+        import omc_fixtures  # decision_log_fixtures put omc/tools on the path
+        repo = omc_fixtures.Repo.make_repo()
+        try:
+            for gone in (False, True):  # with origin/main, then without
+                if gone:
+                    repo.git('update-ref', '-d', 'refs/remotes/origin/main')
+                r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'integrity.py')], cwd=repo.work,
+                                   env=repo.env, capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, '', ''), gone)
+        finally:
+            repo.cleanup()
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # The log
 
-`docs/reviews/design-decision-log.md` is the one decision log: one file, one flat list of entries, no sections. It is
+`paths.decision_log` of `omc/config.yaml` (`docs/decision-log.md` by default) is the one decision log: one file, one flat list of entries, no sections. It is
 scratch space: an entry is recorded when the owner rules, applied when the guarded pages carry it, and trimmed once
 it is applied on `main`. It is written only through `just decisions` (the tool below).
 
@@ -60,18 +60,17 @@ name the page it deletes.
 | a scene, `shift.expense` | `docs/screens/definitions/shift.expense.md` | its link; the plain id for a page deleted on the branch |
 | a view, `views/shift_expense` | `docs/screens/views/shift_expense.md` | `views/shift_expense` |
 | a component, `expense_row` | `docs/screens/components/expense_row.md` | `expense_row` |
-| a guarded file by its vault path, `architecture/objects/port.yaml`, `screens/FORMAT.md` (`docs/` may lead) | that file | the path |
+| a guarded file by its vault path, `architecture/objects/port.yaml`, `screens/FORMAT.md` (the vault, the top folder of `paths.decision_log`, may lead) | that file | the path |
 | a heading of a guarded page, `architecture/operations.md#Expenses` | that page | its link, `[Expenses](../architecture/operations.md#Expenses)` |
 
-A story and a scene are written as links because `links-check` reports them as `unlinked` in `docs/reviews/`; every
+A story and a scene are written as links because `links-check` reports them as `unlinked` in `paths.questions`; every
 other name is plain text. Every link is a standard relative Markdown link relative to the log, with its anchor as
 Obsidian writes it (every space `%20`, every backtick `%60`, everything else raw), exactly as `docs/LINKS.md` says.
 Reading `Affected` back, a link reaches the file of its destination and every other name the file it resolves to.
 
 # The guard
 
-The guarded pages are every `*.md` under `docs/architecture`, `docs/design`, `docs/screens` and `docs/stories`, and
-`docs/architecture/objects/port.yaml`. Adding, deleting and renaming count as changes. They change only through an
+The guarded pages are every file the globs of `paths.protected` of `omc/config.yaml` match (none by default). Adding, deleting and renaming count as changes. They change only through an
 entry applied on the branch.
 
 `just decisions guard` takes every guarded page whose text differs between the merge-base (`git merge-base HEAD
@@ -94,7 +93,7 @@ matches the decision's words; that is the "decisions carried" review's reading (
 
 # Pending, trim and check
 
-- `pending`: one line per recorded entry not applied, and per open question of a question file of `docs/reviews/`
+- `pending`: one line per recorded entry not applied, and per open question of a question file of `paths.questions`
   (below); none means everything recorded is carried through. `pending --questions` gives the open questions alone:
   before implementation the recorded entries wait, on purpose (`# The integrity check`).
 - `trim` drops every entry applied on `main`: applied at the merge-base, or held by an earlier commit of `main`'s
@@ -153,7 +152,7 @@ when `renumber` was not run: `guard` never counts an entry `main` trimmed, `trim
 
 # The question file
 
-One per worktree run: `docs/reviews/<date>-<branch-slug>-<n>.md` (`n` counts the runs on the branch), whose first
+One per worktree run: `<paths.questions><date>-<branch-slug>-<n>.md` (`n` counts the runs on the branch), whose first
 line is `# Questions: <branch> run <n>`, then one block per question:
 
 ```
@@ -175,11 +174,10 @@ starts `# Questions: ` is a question file; the review files carry no such line a
 
 # The integrity check
 
-`src/tools/decision-log/integrity.py`, run as `just design-integrity-check [--phase design|implementation]
+`omc/tools/decisions/integrity.py`, run as `just design-integrity-check [--phase design|implementation]
 [--defer-questions]` (default `implementation`; `--docs <dir>` as the tool's), holds the mechanical checks of the
 decisions in one command. It calls the tool's own functions over one read of git, and reads the log, the record, git
-and the vault's links and nothing else: no build, no test, no gate stage (B16 of the record,
-`docs/superpowers/specs/2026-11-16-defer-decision-application-to-implementation-design.md`). Every line it prints is
+and the vault's links and nothing else: no build, no test, no gate stage. Every line it prints is
 `PROBLEM: <check>: <detail>`, the inner line in its own form without its leading `PROBLEM: ` (`UNBACKED: …`,
 `PENDING: …`), in the order of the table; then `OK` or `<k> problems`, and exit 1 on any. A refusal prints
 `error: <why>` and exits 2, as the tool's does; so does a missing `origin/main` (`git fetch origin`).
@@ -199,16 +197,16 @@ neither flag, so nothing is pushed with a question open (`--defer-questions` wit
 changes nothing). The guard runs in both phases, so there any changed guarded page
 is `UNBACKED`. The entries of the branch are those `main`'s log never held as the same decision (an entry `main`
 applied, still in the log before a trim, needs no row). The branch's records are the
-`docs/superpowers/specs/*-design.md` files added since the merge-base, tracked or untracked; their rows are read
+`<paths.specs>*-design.md` files added since the merge-base, tracked or untracked; their rows are read
 together, and a branch without one passes the `record` check with nothing to compare. A row is a table row inside a
 section headed, at any level, "Decisions and the pages they change", outside code fences, whose first cell begins
 `decision <n>` (a backtick before it allowed); a later cell (`replaces decision <m>`) never counts. That is the form
 `renumber` rewrites in every line the branch added, so a row follows its entry to a new id. Whether an entry reached
-the pages its row planned is not checked here (B17): that is the "decisions carried" review's reading.
+the pages its row planned is not checked here: that is the "decisions carried" review's reading.
 
 # The tool
 
-`src/tools/decision-log/decisions.py`, run from the repository root as `just decisions <subcommand> …`
+`omc/tools/decisions/decisions.py`, run from the repository root as `just decisions <subcommand> …`
 (`just decisions --help`, `just decisions <subcommand> --help`). It parses the whole log on every call and writes it
 back whole; there is no other store. `--docs <dir>` before the subcommand points it at another vault, for a dry run
 on a copy (outside a git repository, `guard`, `trim` and `check` refuse, and no page counts as deleted). It reads
@@ -230,6 +228,6 @@ git in one place only (the merge-base, the log at `HEAD` and at the merge-base, 
 | `trim` | drops the entries applied at the merge-base; prints `<k> entries trimmed` |
 | `resolve` | at a rebase's stop where the log conflicts: settles it entry by entry from git's three sides (`main`'s entries, then the commit's own; never one twice) and stages it ("Two branches at once"); prints `decision <n> dropped: …` per trim kept and `resolved: …`; refuses outside a rebase and on an entry both sides changed |
 | `renumber` | after a rebase's log conflict, resolved to `main`'s entries and the branch's: the branch's own entries take the ids from `main`'s `Next` on, an entry `main` trimmed goes, and every reference to them the branch wrote follows, after the rebase and against a base that validates ("Two branches at once"); prints `decision <n> dropped: …` per entry dropped, `decision <old> is now <new>` per moved entry and `<k> entries renumbered` |
-| `check` | `OK`, or `PROBLEM: reviews/design-decision-log.md:<line>: <kind>: <detail>` lines, exit 1; the kinds `header`, `duplicate-id`, `id-on-main`, `trimmed-on-main`, `out-of-order`, `id-not-below-next`, `malformed-entry`, `malformed-status`, `dead-link`, `unknown-name`, `edited`, `removed` |
+| `check` | `OK`, or `PROBLEM: <the log's path in the vault>:<line>: <kind>: <detail>` lines, exit 1; the kinds `header`, `duplicate-id`, `id-on-main`, `trimmed-on-main`, `out-of-order`, `id-not-below-next`, `malformed-entry`, `malformed-status`, `dead-link`, `unknown-name`, `edited`, `removed` |
 
-`check`, `guard` and `pending` run in `just design-integrity-check` (# The integrity check), which is one step of `just verify` (docs/tools/gates.md) and runs before every push (the `pre-push` hook); never in `just check`.
+`check`, `guard` and `pending` run in `just design-integrity-check` (# The integrity check), which is one step of `just verify` and runs before every push (the `pre-push` hook); never in `just check`.

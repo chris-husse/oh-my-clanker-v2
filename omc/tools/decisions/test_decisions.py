@@ -1,6 +1,6 @@
-# src/tools/decision-log/test_decisions.py
-"""Tests of src/tools/decision-log/decisions.py. Run from the repository root:
-UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache src/tools/decision-log/test_decisions.py
+# omc/tools/decisions/test_decisions.py
+"""Tests of omc/tools/decisions/decisions.py. Run from the repository root:
+UV_PROJECT_ENVIRONMENT=.cache/venv uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/decisions/test_decisions.py
 Every check takes texts: the tests pass the logs and the pages in, no git, but for GitInputsTest."""
 import os
 import subprocess
@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I leaves the script's directory off the path
 import decisions  # noqa: E402
 from decision_log_fixtures import (FIXTURE, LOG_HEAD, STORY, T05, APPLIED, RECORDED, write_vault, entry,  # noqa: E402
-                                   log_text, parse)
+                                   log_text, parse, config, config_text, PATHS)
+import omc_fixtures  # noqa: E402  (decision_log_fixtures put omc/tools on the path)
 
 OLD_HEAD = ('# Design decision log: screen reviews\n\n*Append-only. One section per screen review (`/review-screens`), each '
             'entry a decided change and its reasoning.\nWritten only through `just decisions --log reviews/design-decision-log.md`.*\n')
@@ -848,6 +849,73 @@ class GitInputsTest(unittest.TestCase):
         self.git('update-ref', '-d', 'refs/remotes/origin/main')
         with self.assertRaisesRegex(decisions.RefError, 'no origin/main'):
             decisions.git_inputs(self.root, 'docs')
+
+
+class ConfigTest(unittest.TestCase):
+    """The log and the guarded pages from omc/config.yaml's paths, over omc_fixtures.Repo (origin/main its first
+    commit, `protected: []`, the log docs/decision-log.md, which it does not hold), the tool run as `just decisions`
+    runs it: from the repository's root, no --docs."""
+
+    def setUp(self):
+        self.repo = omc_fixtures.Repo.make_repo()
+
+    def tearDown(self):
+        self.repo.cleanup()
+
+    def run_tool(self, *args):
+        return subprocess.run([sys.executable, '-I', os.path.join(HERE, 'decisions.py'), *args], cwd=self.repo.work,
+                              env=self.repo.env, capture_output=True, text=True)
+
+    def configure(self, **paths):
+        self.repo.commit('omc/config.yaml', config_text(config.Paths(**paths)), 'config')
+        self.repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+
+    def test_no_log_no_protected_check_passes(self):
+        for gone in (False, True):  # with origin/main, then without: an idle tool reads no git
+            if gone:
+                self.repo.git('update-ref', '-d', 'refs/remotes/origin/main')
+            for verb in (['check'], ['guard'], ['pending'], ['pending', '--questions'], ['list']):
+                r = self.run_tool(*verb)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, '', ''), (verb, gone))
+
+    def test_no_log_with_protected_is_refused(self):
+        self.configure(protected=('docs/design/**/*.md',))
+        r = self.run_tool('check')
+        self.assertEqual((r.returncode, r.stderr), (2, 'error: no such log: docs/decision-log.md\n'), r.stdout)
+
+    def test_guarded_from_config(self):
+        self.configure(protected=('spec/**/*.md',), decision_log='decision-log.md')
+        self.repo.commit('decision-log.md', LOG_HEAD, 'the log')
+        self.repo.commit('spec/a.md', '# A\n', 'a guarded page')
+        self.repo.commit('docs/design/T05-the-shift.md', T05, 'a page the config does not guard')
+        self.repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        self.repo.write('spec/a.md', '# A, edited\n')
+        self.repo.write('docs/design/T05-the-shift.md', T05.replace('without signal', 'without a signal'))
+        r = self.run_tool('guard')
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(len(r.stdout.splitlines()), 1, r.stdout)
+        self.assertTrue(r.stdout.startswith('UNBACKED: spec/a.md: changed since the merge-base'), r.stdout)
+        decisions.configure(config.Paths(protected=('spec/**/*.md',), decision_log='decision-log.md'))
+        try:
+            self.assertEqual((decisions.VAULT, decisions.LOG), ('', 'decision-log.md'))
+            self.assertTrue(decisions.guarded('spec/a.md') and decisions.guarded('spec/x/b.md'))
+            self.assertFalse(decisions.guarded('docs/design/T05-the-shift.md') or decisions.guarded('spec/a.yaml'))
+        finally:
+            decisions.configure(PATHS)
+
+    def test_log_path_from_config(self):
+        self.configure(protected=('notes/pages/*.md',), decision_log='notes/log.md', questions='notes/')
+        self.repo.commit('notes/log.md', LOG_HEAD, 'the log')
+        self.repo.write('notes/q.md', FIXTURE['reviews/2026-11-12-x-1.md'])
+        r = self.run_tool('add-decision', '--title', 'T', '--context', 'C.', '--decision', 'D.')
+        self.assertEqual((r.returncode, r.stdout), (0, '1\n'), r.stderr)
+        with open(os.path.join(self.repo.work, 'notes', 'log.md'), encoding='utf-8') as f:
+            self.assertIn('### 1 T\n', f.read())
+        r = self.run_tool('pending')
+        self.assertEqual(r.stdout.splitlines(), ['PENDING: decision 1 recorded, not applied: T',
+                                                 'PENDING: notes/q.md:3: Q1 A question is open'], r.stderr)
+        r = self.run_tool('check')
+        self.assertEqual((r.returncode, r.stdout), (0, 'OK\n'), r.stderr)
 
 
 if __name__ == '__main__':

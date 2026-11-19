@@ -1,9 +1,35 @@
-# src/tools/decision-log/decision_log_fixtures.py
-"""The fixtures test_decisions.py and test_integrity.py share: the vault FIXTURE and the log's entries as the tool
-writes them. Imported by both, after they put this directory on the path; not a test of its own."""
+# omc/tools/decisions/decision_log_fixtures.py
+"""The fixtures test_decisions.py and test_integrity.py share: the vault FIXTURE, the omc/config.yaml whose paths
+place it (PATHS, CONFIG; the tool is configured with them on import) and the log's entries as the tool writes them.
+Imported by both, after they put this directory on the path; not a test of its own."""
+import json
 import os
+import sys
 
 import decisions
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # omc/tools: config, omc_fixtures
+import config  # noqa: E402
+import omc_fixtures  # noqa: E402
+
+# The paths of the vault FIXTURE: the log in docs/reviews/, the question files beside it, the guarded pages every *.md
+# of four folders and one data file
+PATHS = config.Paths(protected=('docs/architecture/**/*.md', 'docs/design/**/*.md', 'docs/screens/**/*.md',
+                                'docs/stories/**/*.md', 'docs/architecture/objects/port.yaml'),
+                     decision_log='docs/reviews/design-decision-log.md', questions='docs/reviews/')
+
+
+def config_text(paths):
+    """omc_fixtures.CONFIG, the shipped tiers and pin, with its `paths` block holding [paths] (a config.Paths;
+    the globs as JSON strings, which YAML reads as they are)."""
+    head = omc_fixtures.CONFIG[:omc_fixtures.CONFIG.index('paths:\n')]
+    lines = [f'  {k}: [{", ".join(json.dumps(g) for g in v)}]' if isinstance(v, tuple) else f'  {k}: {v}'
+             for k, v in vars(paths).items()]
+    return head + 'paths:\n' + '\n'.join(lines) + '\n'
+
+
+CONFIG = config_text(PATHS)
+decisions.configure(PATHS)
 
 LOG_HEAD = ('# Design decision log\n\n*Scratch space: decisions recorded and not yet carried through, trimmed once '
             'applied on main. Written only through `just decisions`. Next: 1*\n')
@@ -30,6 +56,10 @@ RECORDED = 'recorded 2026-11-12'
 
 
 def write_vault(root, files=FIXTURE):
+    """The vault [files] under <root>/docs and <root>/omc/config.yaml (CONFIG); the vault's path."""
+    os.makedirs(os.path.join(root, 'omc'), exist_ok=True)
+    with open(os.path.join(root, 'omc', 'config.yaml'), 'w', encoding='utf-8') as f:
+        f.write(CONFIG)
     docs = os.path.join(root, 'docs')
     for rel, text in files.items():
         path = os.path.join(docs, rel)

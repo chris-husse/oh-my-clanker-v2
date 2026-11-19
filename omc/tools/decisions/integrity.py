@@ -3,15 +3,14 @@
 the branch's record, the vault's links hold, every changed guarded page is named by an entry applied on the branch,
 and (in implementation, the default phase) nothing recorded is left unapplied and, without --defer-questions, no
 question file holds an open question: the questions wait for the push gate (verify's step and the pre-push hook pass
-neither flag; /design passes --phase design, /implement's decisions step --defer-questions; the record
-docs/superpowers/specs/2026-11-18-omc-session-review-terminal-tab-names-design.md › From `/design` on, no question
-blocks the run). The record is docs/superpowers/specs/2026-11-16-defer-decision-application-to-implementation-design.md
-(› The integrity check); the output and the row's form are src/tools/decision-log/FORMAT.md › The integrity check.
-It reads the log, the record, git and the vault's links; no build, no test, no gate stage (B16). Whether an entry
-reached the pages its row planned is the "decisions carried" review's reading, not checked here (B17). Every check
+neither flag; /design passes --phase design, /implement's decisions step --defer-questions: from /design on, no
+question blocks the run); the output and the row's form are omc/tools/decisions/FORMAT.md › The integrity check.
+It reads the log, the record, git and the vault's links; no build, no test, no gate stage. Whether an entry
+reached the pages its row planned is the "decisions carried" review's reading, not checked here. Every check
 but the record's is decisions.py's own function, called in-process; git is read only in `branch_records` and
-through decisions.py (`repo_of`, `git_inputs`, `tree_refs`); every other function takes texts. Standard library only: the
-pre-push hook runs it under python3 -I.
+through decisions.py (`repo_of`, `git_inputs`, `tree_refs`); every other function takes texts. omc/config.yaml's
+paths place the log, the guarded pages, the question files and the records (decisions.configured; pyyaml reads it,
+so it runs through uv); with no log and no protected page there is nothing to check: it prints nothing and exits 0.
 Run from the repository root: `just design-integrity-check [--phase design|implementation] [--defer-questions]`
 (`--help`)."""
 import argparse
@@ -118,22 +117,23 @@ def links_lines(returncode, stdout, stderr):
 
 
 def branch_records(repo, docs, merge_base):
-    """The branch's records, as vault paths, sorted: every superpowers/specs/*-design.md added since merge_base,
+    """The branch's records, as vault paths, sorted: every *-design.md of `paths.specs` added since merge_base,
     tracked (`git diff --diff-filter=A` against the working tree) or untracked. docs: the vault, relative to repo."""
     prefix = '' if docs in ('', '.') else docs.rstrip('/') + '/'
-    specs = prefix + 'superpowers/specs/'
+    specs = decisions.SPECS
     paths = set()
     for args in (('diff', '-z', '--name-only', '--diff-filter=A', '--no-renames', merge_base), ('ls-files', '-z', '--others', '--exclude-standard')):
         r = subprocess.run(['git', '-C', repo, *args, '--', specs], capture_output=True)
         if r.returncode != 0:
             raise decisions.RefError(f'git {args[0]} failed: {r.stderr.decode().strip()}')
-        paths |= {p for p in r.stdout.decode('utf-8').split('\0') if p.endswith('-design.md')}
+        paths |= {p for p in r.stdout.decode('utf-8').split('\0') if p.endswith('-design.md') and p.startswith(prefix)}
     return sorted(p[len(prefix):] for p in paths)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='design-integrity-check', description=__doc__.split('\n')[0])
-    parser.add_argument('--docs', default=None, help='the vault (default: <repo>/docs)')
+    parser.add_argument('--docs', default=None, help="the vault (default: the top folder of omc/config.yaml's "
+                                                     'paths.decision_log)')
     parser.add_argument('--phase', choices=PHASES, default='implementation',
                         help='design: the recorded entries and the open questions wait; implementation (the default): '
                              'nothing recorded is left unapplied, and no question is open')
@@ -142,15 +142,11 @@ def main(argv=None):
                              'verify and the pre-push hook never pass it')
     args = parser.parse_args(argv)
     try:
-        docs = args.docs
-        if docs is None:
-            here = decisions.repo_of(os.getcwd())
-            if here is None:
-                raise decisions.RefError(f'{os.getcwd()} is in no git repository')
-            docs = os.path.join(here[0], 'docs')
-        vault = decisions.Vault(docs)
+        vault = decisions.Vault(decisions.configured(args.docs))
         if not vault.is_file(decisions.LOG):
-            raise decisions.RefError(f'no such log: docs/{decisions.LOG}')
+            if not decisions.PROTECTED:
+                return 0  # idle: no log, no protected page
+            raise decisions.RefError(f'no such log: {decisions.VAULT}{decisions.LOG}')
         log = decisions.parse_log(vault.text(decisions.LOG))
         repo = decisions.repo_of(vault.root)
         if repo is None:
