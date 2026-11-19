@@ -5,6 +5,7 @@ Each case writes a temporary root: a justfile with `check` that imports omc/omc.
 one pipeline skill `design` (steps `fresh` and `done`) and its link, one terminal `rebase`, one gate terminal `check`
 and its link; no git is needed. The last case lints the real tree (in v2, a scratch
 layout of its working tree's omc/)."""
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -20,6 +21,24 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 DESIGN = 'omc/pipeline/design/SKILL.md'
 REBASE = 'omc/terminals/rebase/SKILL.md'
 CHECK = 'omc/terminals/check/SKILL.md'
+
+
+INSTALL_HELPERS = ('skill_links', 'shipped', 'link_skills', 'import_omc_just')
+
+
+def v2_installer(repo):
+    """v2's install/install.py, loaded by its path, when [repo] is v2: no omc/VERSION (every installed project has
+    one) and an install/install.py with install's helpers; else None, and a project's own script is never loaded."""
+    path = os.path.join(repo, 'install', 'install.py')
+    if os.path.exists(os.path.join(repo, 'omc', 'VERSION')) or not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location('omc_v2_install', path)
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        return None
+    return module if all(hasattr(module, name) for name in INSTALL_HELPERS) else None
 
 JUSTFILE = '''# The project's own recipes, and omc's from the file it imports
 import 'omc/omc.just'
@@ -259,15 +278,24 @@ class LintTest(unittest.TestCase):
                             'works. Seeded as `/design .cache/omc/brief.md`.\n')
         self.assertEqual(self.problems(), [])
 
+    def test_a_project_with_its_own_install_script_lints_its_own_tree(self):
+        marker = self.path('imported')
+        self.write('omc/VERSION', '0' * 40 + '\n')
+        self.write('install/install.py', f'open({marker!r}, "w").close()\n')
+        self.assertIsNone(v2_installer(self.root))
+        self.assertFalse(os.path.exists(marker))
+
+    def test_an_install_script_without_omcs_helpers_is_not_v2s(self):
+        self.write('install/install.py', 'def main():\n    pass\n')
+        self.assertIsNone(v2_installer(self.root))
+
     def test_the_real_tree_is_green(self):
-        """A project's own tree; in v2 (install/install.py beside omc/), whose tree holds no skill links and no
-        justfile importing omc/omc.just, the working tree's omc/ laid out in a scratch root as install lays it out."""
-        installer = os.path.join(REPO, 'install', 'install.py')
-        if not os.path.isfile(installer):
+        """A project's own tree; in v2, whose tree holds no skill links and no justfile importing omc/omc.just, the
+        working tree's omc/ laid out in a scratch root as install lays it out."""
+        install = v2_installer(REPO)
+        if install is None:
             self.assertEqual(lint.lint(REPO), [])
             return
-        sys.path.insert(0, os.path.dirname(installer))
-        import install
         with tempfile.TemporaryDirectory() as root:
             shutil.copytree(os.path.join(REPO, 'omc'), os.path.join(root, 'omc'),
                             ignore=shutil.ignore_patterns('__pycache__'))
