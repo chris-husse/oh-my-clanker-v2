@@ -46,7 +46,7 @@ COMPONENT_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 QUESTION_FILE_FIRST = '# Questions: '
 QUESTION_RE = re.compile(r'^### (Q\d+) (.+?)\s*$')
 REF_RE = re.compile(r'\b(?P<word>[Dd]ecision(?P<pl>s)?)(?P<sp>\s+)(?P<ids>\d+(?(pl)(?:,\s+\d+(?![\d-]|\.\d))*(?:,?\s+and\s+\d+)?|(?:(?:,\s+\d+(?![\d-]|\.\d))*,?\s+and\s+\d+)?))(?![\d-]|\.\d)')  # decision 41, decisions 12 and 35, decisions 38, 41, 42 (a comma list only after the plural)
-ANCHOR_RE = re.compile(r'(design-decision-log\.md#)(\d+(?=%20|\s))')  # a link to an entry's heading
+ANCHOR_RE = None  # a link to an entry's heading, `<the log's file name>#41%20…`: set by `configure`
 CONFLICT_RE = re.compile(r'^(<{7}|={7}|>{7})(?: |$)')  # a line git writes into a file it could not merge
 
 HEADING_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*$')
@@ -197,7 +197,7 @@ def configure(paths, vault=None):
     folder of the log's path (the repository's root for a log there), the log relative to it. RefError when the log,
     a glob of `paths.protected` or `paths.themes` (its literal part, up to its first wildcard) or `paths.questions`
     lies outside the vault: the tool reads only the vault, so what lies outside would go unseen."""
-    global VAULT, LOG, PROTECTED, QUESTIONS, SPECS, THEMES
+    global VAULT, LOG, PROTECTED, QUESTIONS, SPECS, THEMES, ANCHOR_RE
     if vault is None:
         vault = paths.decision_log.partition('/')[0] if '/' in paths.decision_log else ''
     vault = posixpath.normpath(vault) if vault else '.'
@@ -211,6 +211,8 @@ def configure(paths, vault=None):
             raise RefError(f"paths.{key} '{value}' lies outside the vault {prefix or './'} (the folder of "
                            'paths.decision_log)')
     VAULT, LOG = prefix, log
+    # the whole file name: `design-decision-log.md#2` is no link to an entry of `decision-log.md`
+    ANCHOR_RE = re.compile(r'(?<![\w.-])(' + re.escape(posixpath.basename(log)) + r'#)(\d+(?=%20|\s))')
     PROTECTED, QUESTIONS, SPECS, THEMES = tuple(paths.protected), paths.questions, paths.specs, tuple(paths.themes)
 
 
@@ -620,7 +622,7 @@ def trim(log_now, log_base):
 
 def decision_refs(text):
     """(0-based line, id) of every reference to a decision in text, in order: `decision 41`, `Decisions 12 and 35`,
-    `decisions 12, 24 and 30`, and a link to an entry's heading in the log (`design-decision-log.md#41%20…`)."""
+    `decisions 12, 24 and 30`, and a link to an entry's heading in the log (`<the log's file name>#41%20…`, ANCHOR_RE)."""
     out = []
     for i, line in enumerate(text.split('\n')):
         found = [(m.start('ids'), [int(n) for n in re.findall(r'\d+', m.group('ids'))]) for m in REF_RE.finditer(line)]

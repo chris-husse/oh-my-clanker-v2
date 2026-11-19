@@ -422,6 +422,20 @@ class TwoBranchesTest(VaultCase):
         self.assertEqual(decisions.rewrite_refs('decision 2, 2 rows and decision 2 and 2026', {2: 9}),
                          'decision 9, 2 rows and decision 9 and 2026')
 
+    def test_a_link_to_an_entry_follows_the_configured_log(self):
+        decisions.configure(config.Paths(decision_log='docs/decision-log.md'))
+        try:
+            refs = lambda text: [n for _, n in decisions.decision_refs(text)]
+            link = 'see [41](../decision-log.md#41%20Receipts%20are%20kept)'
+            self.assertEqual(refs(link), [41])
+            self.assertEqual(refs('see [41](reviews/design-decision-log.md#41%20Receipts)'), [])
+            self.assertEqual(decisions.rewrite_refs(link, {41: 45}), link.replace('#41%20', '#45%20'))
+            masked = decisions.masked_refs(parse(2, entry(1, context='Per `decision-log.md#41 x`.')).entries[1])
+            self.assertIn('decision-log.md## x', masked)
+        finally:
+            decisions.configure(PATHS)
+        self.assertEqual(refs('see [41](design-decision-log.md#41%20Receipts)'), [41])
+
     def test_a_plural_reference_s_comma_list_is_every_id_of_it(self):
         refs = lambda text: [n for _, n in decisions.decision_refs(text)]
         self.assertEqual(refs('decisions 150, 47; Decisions 38, 41, 42 (R5.6-5)'), [150, 47, 38, 41, 42])
