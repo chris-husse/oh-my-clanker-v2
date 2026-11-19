@@ -25,7 +25,7 @@ String linkTo(String from, Target t) {
 
 final _storyHeading = RegExp(r'^([A-Z]+\d+(?:\.\d+)?) [—-] ');
 final _nodeHeading = RegExp(r'^(\d+(?:\.\d+)+) ');
-final _sceneFile = RegExp(r'^screens/definitions/([^/]+)\.md$'); // a screen page (the mock definitions retired 2026-11-08)
+final _sceneFile = RegExp(r'^screens/definitions/([^/]+)\.md$'); // a screen page
 
 /// Every reference target of the vault, by the token that names it; the stories' ids from [scope]'s stories.
 class Index {

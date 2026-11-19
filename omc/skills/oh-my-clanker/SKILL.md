@@ -36,10 +36,13 @@ written out in the next one.
 **The installer's output.** On an update `just install` printed one line per file it could not settle: `CONFLICT
 <path>` (written with diff3 markers, its three sides labelled `project`, `omc <base7>` and `omc <new7>`), `CONFLICT
 <path> (cannot be merged; the project's copy is left)` (a binary file) and `KEPT <path> (<why>)` (a file deleted on
-one side and changed on the other, left as the project has it, or a skill link the project deleted). This session
-does not see that output, so the installer also writes it to `.cache/omc/install-report` (overwritten each run):
-`mode: fresh` or `mode: update`, `from: <base sha, or ->`, `to: <the new sha>`, `v2: <the absolute path of the
-oh-my-clanker checkout that installed>`, one line each, then every `CONFLICT` and `KEPT` line exactly as printed.
+one side and changed on the other, left as the project has it, or a skill link the project deleted); and
+`REMOVED .claude/skills/<name> (omc no longer ships it)` for each link to a skill omc dropped. On a fresh install over
+an `omc/` the project already had (no `omc/VERSION`), it printed `REPLACED <path>` for each file of it that omc's copy
+overwrote with other contents. This session does not see that output, so the installer also writes it to
+`.cache/omc/install-report` (overwritten each run): `mode: fresh` or `mode: update`, `from: <base sha, or ->`,
+`to: <the new sha>`, `v2: <the absolute path of the oh-my-clanker checkout that installed>`, one line each, then every
+`CONFLICT`, `KEPT`, `REMOVED` and `REPLACED` line exactly as printed.
 **The report** is that file when its `to:` is the sha `omc/VERSION` holds; it is read first, and its lines are the
 conflict and kept list. Below, `<base>` is its `from:`, `<new>` its `to:` and `<v2>` its `v2:`. Only when it is
 missing (or its `to:` is another sha) do `conflicts` and `kept` fall back to finding them as they say.
@@ -66,8 +69,37 @@ install is uncommitted (the tree is dirty). Ask the owner, naming the missing pi
 installer bug, with the check that failed (recommended); or discard the uncommitted install and run it again: every
 path `git status --short` lists, named to them first (tracked ones `git restore --staged --worktree -- <path>…`,
 untracked ones `rm -r -- <path>…`; on an update that also discards the merge), then `just install <this-folder>`
-from `<v2>` (or their oh-my-clanker checkout) and `/oh-my-clanker` again. Then on to `read` (fresh) or to
-`conflicts` (update).
+from `<v2>` (or their oh-my-clanker checkout) and `/oh-my-clanker` again.
+
+**Replaced files** (fresh only): each `REPLACED <path>` line of the report (without the report, each path
+`git diff --name-only HEAD -- omc/` lists on a fresh install) is a file of the project's own `omc/` that omc's copy
+overwrote. Show the owner, one file at a time, what they had and what omc put there (`git diff HEAD -- <path>`; their
+whole old file is `git show HEAD:<path>`), and ask: keep omc's file (the default for a tool or a skill), or restore
+theirs (`git restore --source=HEAD --worktree -- <path>`). `omc/config.yaml` is never restored whole (omc's keys and
+comments are the shipped file's): its old values are carried into `config`, below, as the recommended values.
+
+**Prerequisites.** The pipeline needs what the install does not bring; check each, `<branch>` the `base` of
+`omc/config.yaml` (on a fresh install still the shipped `main` until `config` sets it; `config` checks again):
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git remote get-url origin; git rev-parse --verify -q refs/remotes/origin/<branch>; grep -A3 '^  protected:' omc/config.yaml; command -v dart || echo 'no dart')
+```
+
+- **The superpowers plugin**: this session's skills list `superpowers:brainstorming`, `superpowers:writing-plans`
+  and `superpowers:test-driven-development`. Without them `/brainstorm`, the plan's writing and every build task
+  fail at their first step. To get it: in Claude Code, `/plugin marketplace add obra/superpowers-marketplace`, then
+  `/plugin install superpowers@superpowers-marketplace`, and a new session.
+- **An `origin` remote holding `origin/<branch>`**: `just design` cuts the work from it, `just omc record` and
+  `just omc plan` exit 2 without it, every `just decisions` guard needs the merge-base with it, and `/audit` pushes
+  there. To get it: `git remote add origin <url>`, then `git push -u origin <branch>` (a new remote) or
+  `git fetch origin` (an existing one).
+- **`dart`**, when `paths.protected` lists a glob: `just links-check` and `just pin-links` run in Dart, and
+  `just design-integrity-check` reports `links-check: did not run` as a PROBLEM without it. To get it: the Dart SDK
+  (dart.dev/get-dart), `dart` on `PATH`. With `paths.protected` empty nothing needs it.
+
+A missing one never stops the install: name each to the owner, with what fails and how to get it, and go on; but
+until each is there, no step and no last message advises the pipeline (`just design`, `/brainstorm`): the last
+message names what is still missing instead. Then on to `read` (fresh) or to `conflicts` (update).
 
 ## `read` — read the repository.
 
@@ -111,24 +143,36 @@ names, a known flaky step or a special red worth noting (what it looks like, wha
 
 ## `config` — fill `omc/config.yaml` with the project's values.
 
-Skip when HEAD holds `omc/config.yaml` (its values are the project's already), or `AGENTS.md` holds the line
-`<!-- omc:begin -->` (`agents`, the step after this one, has run).
+Skip when the mode is update (the merge kept the project's values), or `AGENTS.md` holds the line
+`<!-- omc:begin -->` (`agents`, the step after this one, has run). On a fresh install over an `omc/` the project had
+(`REPLACED omc/config.yaml` in the report), HEAD's file holds the project's old values: show them
+(`git show HEAD:omc/config.yaml`), and for each key below the old value is the recommended option, put to the owner
+beside the one this step would derive.
 
 Only these keys change; every other key and comment stays as shipped:
 
 - `base`: the default branch, `git symbolic-ref --short refs/remotes/origin/HEAD` without its `origin/`; without an
-  origin's HEAD, ask the owner (the branches `git branch` lists as the options).
+  origin's HEAD, ask the owner (the branches `git branch` lists as the options). Then check `origin/<base>` again as
+  `state` › Prerequisites does, with this value.
 - `branch_prefix`: `feature/` unless the repository's branches show another convention (`feat/`, `<user>/`), which is
   then put to the owner as the recommended option.
 - `paths.protected`: ask the owner whether some documents must change only through recorded decisions (their design,
   their specification). The options: none (the default: the decision process stays dormant), or the globs of the
-  documents they name, each glob shown with the files it matches now.
+  documents they name, each glob shown with the files it matches now. Globs there need `dart` (`state` ›
+  Prerequisites): check it again once the list is not empty.
 - `paths.screenshots` and `paths.baselines`: the globs of the committed screenshots and golden files `read` found;
   empty when there are none.
 - `paths.themes`: empty, unless the owner uses theme files with rule ids (ask only when `read` found such files).
 - `paths.briefs`, `paths.specs`, `paths.plans`, `paths.decision_log`, `paths.questions`: as shipped, unless the
   repository already keeps briefs, specs, plans or decision records in another folder; then ask, the shipped path and
   theirs as the options.
+
+**The vault rule.** The vault is the top folder of `paths.decision_log` (`docs/` as shipped; the repository itself
+for a log at its root). Every glob of `paths.protected` and `paths.themes` (its literal part, up to its first
+wildcard) and `paths.questions` must lie inside it, or every `just decisions` command and `just links-check` exits 2
+(`lies outside the vault`). Not any glob will do, so say so when asking: a document the owner names outside the vault
+is put to them with the options of moving `paths.decision_log` (and `paths.questions`) to a top folder that holds it
+too (recommended when one exists), or leaving that document unprotected.
 
 Show the owner the diff of `omc/config.yaml` (`git diff -- omc/config.yaml`); then on to `agents`.
 
@@ -234,8 +278,10 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc gate run check)
 A red of this skill's own doing is fixed here and its check run again: a skill name, step or recipe `just omc lint`
 reports in a file this skill wrote or merged, a marker left, a malformed `omc/config.yaml`, a gate script that does
 not run (not executable, a wrong path, a command the repository does not have). A red of the project's own (its
-tests or lint failing on code this skill did not touch, a tool missing on this machine, `dart` for
-`just links-check`) is not fixed: it is reported to the owner, with the step and the lines. Then on to `commit`.
+tests or lint failing on code this skill did not touch, a tool missing on this machine) is not fixed: it is reported
+to the owner, with the step and the lines. A missing prerequisite (`state` › Prerequisites) is not the project's red:
+a `dart` missing with `paths.protected` set is that prerequisite, named again; with `paths.protected` empty,
+`just links-check` failing for want of `dart` is no red at all. Then on to `commit`.
 
 ## `commit` — show the install's diff and offer one commit.
 
@@ -251,7 +297,9 @@ the paths staged by name, `git add -- <path>…` (the paths `git status` listed:
 `.claude/settings.json`, the justfile, `.gitignore`, `AGENTS.md`, `CLAUDE.md`), never `git add -A` or `git add .`; the
 message ends with a blank line and `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A path the install did
 not touch (the owner's own change) is not staged; it is named to them. Never a push. The last message: the commit (or
-that nothing was committed), the reds left, and that `just design <brief-or-text>` starts the first piece of work.
+that nothing was committed), the reds left, and that `just design <brief-or-text>` starts the first piece of work;
+while a prerequisite is missing (`state` › Prerequisites), instead each missing one, what fails without it and how to
+get it, and that the pipeline waits for them.
 
 ## Never
 
