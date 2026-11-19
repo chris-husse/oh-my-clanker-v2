@@ -285,6 +285,47 @@ def ignore_cache(project):
         f.write(text + ('\n' if text and not text.endswith('\n') else '') + '.cache/\n')
 
 
+def link_skills(project, links, new, say):
+    """`.claude/skills/<name>` -> [links]' target for each skill in [new] whose SKILL.md the project has; omc's links
+    to skills it no longer ships removed; a skill of [links] not in [new] whose link or SKILL.md is gone listed KEPT
+    through [say]."""
+    skills_dir = os.path.join(project, '.claude', 'skills')
+    os.makedirs(skills_dir, exist_ok=True)
+    for name in sorted(os.listdir(skills_dir)):  # omc's links to skills it no longer ships
+        link = os.path.join(skills_dir, name)
+        if name not in links and os.path.islink(link) and os.readlink(link).startswith('../../omc/'):
+            os.remove(link)
+    for name, target in sorted(links.items()):
+        link = os.path.join(skills_dir, name)
+        there = os.path.isfile(os.path.join(project, 'omc', target[len('../../omc/'):], 'SKILL.md'))
+        if name not in new:
+            if not there or not os.path.lexists(link):
+                say(f'KEPT .claude/skills/{name} (deleted here)')
+            continue
+        if not there:
+            say(f'KEPT .claude/skills/{name} (deleted here)')
+            continue
+        if os.path.islink(link):
+            if os.readlink(link) == target:
+                continue
+            os.remove(link)
+        os.symlink(target, link)
+
+
+def import_omc_just(project):
+    """The project's justfile imports omc/omc.just (the justfile created when missing)."""
+    justfile = justfile_of(project)
+    if justfile is None:
+        with open(os.path.join(project, 'justfile'), 'w', encoding='utf-8') as f:
+            f.write(IMPORT_LINE + '\n')
+    else:
+        with open(justfile, encoding='utf-8') as f:
+            text = f.read()
+        if not any(m.group(2) == 'omc/omc.just' for m in IMPORT.finditer(text)):
+            with open(justfile, 'w', encoding='utf-8') as f:
+                f.write(text + ('' if text.endswith('\n') or not text else '\n') + IMPORT_LINE + '\n')
+
+
 def install(project):
     """Installs or updates omc/ in [project]; the paths an update left in conflict. Raises Refused before writing."""
     project = os.path.abspath(project)
@@ -340,37 +381,8 @@ def install(project):
         with open(version_path, 'w', encoding='utf-8') as f:
             f.write(head + '\n')
 
-    os.makedirs(skills_dir, exist_ok=True)
-    for name in sorted(os.listdir(skills_dir)):  # omc's links to skills it no longer ships
-        link = os.path.join(skills_dir, name)
-        if name not in links and os.path.islink(link) and os.readlink(link).startswith('../../omc/'):
-            os.remove(link)
-    for name, target in sorted(links.items()):
-        link = os.path.join(skills_dir, name)
-        there = os.path.isfile(os.path.join(project, 'omc', target[len('../../omc/'):], 'SKILL.md'))
-        if name not in new:
-            if not there or not os.path.lexists(link):
-                say(f'KEPT .claude/skills/{name} (deleted here)')
-            continue
-        if not there:
-            say(f'KEPT .claude/skills/{name} (deleted here)')
-            continue
-        if os.path.islink(link):
-            if os.readlink(link) == target:
-                continue
-            os.remove(link)
-        os.symlink(target, link)
-
-    justfile = justfile_of(project)
-    if justfile is None:
-        with open(os.path.join(project, 'justfile'), 'w', encoding='utf-8') as f:
-            f.write(IMPORT_LINE + '\n')
-    else:
-        with open(justfile, encoding='utf-8') as f:
-            text = f.read()
-        if not any(m.group(2) == 'omc/omc.just' for m in IMPORT.finditer(text)):
-            with open(justfile, 'w', encoding='utf-8') as f:
-                f.write(text + ('' if text.endswith('\n') or not text else '\n') + IMPORT_LINE + '\n')
+    link_skills(project, links, new, say)
+    import_omc_just(project)
 
     if settings is not None:
         os.makedirs(os.path.dirname(os.path.join(project, SETTINGS)), exist_ok=True)

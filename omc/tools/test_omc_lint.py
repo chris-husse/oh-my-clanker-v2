@@ -3,8 +3,10 @@ the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_lint.py
 Each case writes a temporary root: a justfile with `check` that imports omc/omc.just with `decisions` and `omc`, `.claude/skills/record-decision`,
 one pipeline skill `design` (steps `fresh` and `done`) and its link, one terminal `rebase`, one gate terminal `check`
-and its link; no git is needed. The last case lints the real tree."""
+and its link; no git is needed. The last case lints the real tree (in v2, a scratch
+layout of its working tree's omc/)."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -258,7 +260,23 @@ class LintTest(unittest.TestCase):
         self.assertEqual(self.problems(), [])
 
     def test_the_real_tree_is_green(self):
-        self.assertEqual(lint.lint(REPO), [])
+        """A project's own tree; in v2 (install/install.py beside omc/), whose tree holds no skill links and no
+        justfile importing omc/omc.just, the working tree's omc/ laid out in a scratch root as install lays it out."""
+        installer = os.path.join(REPO, 'install', 'install.py')
+        if not os.path.isfile(installer):
+            self.assertEqual(lint.lint(REPO), [])
+            return
+        sys.path.insert(0, os.path.dirname(installer))
+        import install
+        with tempfile.TemporaryDirectory() as root:
+            shutil.copytree(os.path.join(REPO, 'omc'), os.path.join(root, 'omc'),
+                            ignore=shutil.ignore_patterns('__pycache__'))
+            files = [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')
+                     for d, _, names in os.walk(os.path.join(root, 'omc')) for f in names]
+            links = install.skill_links([p for p in files if install.shipped(p)])
+            install.link_skills(root, links, links, lambda line: None)
+            install.import_omc_just(root)
+            self.assertEqual(lint.lint(root), [])
 
 
 if __name__ == '__main__':
