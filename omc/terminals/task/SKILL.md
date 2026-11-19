@@ -42,9 +42,9 @@ Where the plan and the record disagree, the record wins when it is clear; when i
 (cd <root> && git status --porcelain --untracked-files=all)
 ```
 
-The log (`docs/reviews/design-decision-log.md`) and the question files under `docs/reviews/` (a file whose first line
-starts `# Questions: `) are the orchestrator's: left as they are, never committed, never discarded here. Any other path
-listed was not written by this run: `needs_user`, with the paths, before anything is edited.
+The log (`paths.decision_log` of `omc/config.yaml`) and the question files under `paths.questions` (a file whose first
+line starts `# Questions: `) are the orchestrator's: left as they are, never committed, never discarded here. Any other
+path listed was not written by this run: `needs_user`, with the paths, before anything is edited.
 
 ## 3. Do the work
 
@@ -53,40 +53,23 @@ listed was not written by this run: `needs_user`, with the paths, before anythin
   verbatim. Nothing beyond the task: a lag or a bug noticed elsewhere is named in the report, not fixed.
 - **An apply task** (`/apply-decision <n>` of an entry): that skill is followed as it says, run by a plan task; it
   commits the pages and the log itself. Its stop on a passage the decision does not settle is a design doubt (below),
-  with its passage, question and options; any other stop of it is `failed`, with what it printed. When the task also
-  names the generator (`src/tools/objects-generator/gen.py emit`), it runs after the apply, and what it breaks is
-  fixed in this task, so the task ends green.
+  with its passage, question and options; any other stop of it is `failed`, with what it printed.
 - **The links task** (`just links-check`, then `/reconcile-links`): that skill is followed; what it would take
   through the doubt skill or put as a question is a design doubt here (below), the other links fixed.
 - **The commands the task names** are run, one at a time, nothing beside another build or test on this machine:
-  - its test files, each in the foreground, one after another (a Python test file as
-    `UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache <file>`);
-  - `just wiring-tests` (and another stage of the gate tool the task names, as `just e2e-tests`: the same contract),
-    detached and polled: `just wiring-tests --detach` prints `{"ok": true, "pid": PID, …}`; then
-    `sleep 30 && just wiring-tests --query PID --since N`, N the highest `seq` seen so far (0 at first), until `state`
-    is `done`; then the `verdict` is read and `just wiring-tests --kill PID` (a done run holds until it is killed).
-    Stuck? `quiet_seconds` over 60 while `state` is `running`: nothing of the run has written anything for a minute,
-    and it is likely stuck. Read the end of the log and the running step's output in the `.steps/` directory beside
-    it; when it is stuck, `just wiring-tests --kill PID`: the run is red, that step its red step. The gate never
-    kills a run on its own; that decision is this terminal's.
-    A red run is fixed from its failures and their `rerun`, the fixes committed, and run again, as the gate
-    terminals do: the outcome is `failed` at the tenth red run, or at the second red run with no fewer red steps or
-    failing tests than the run before it. `{"ok": false, "error": "an instance is still running: PID", …}`: `just wiring-tests --query PID`;
-    `done` or `died` is a leftover, `--kill PID` and start again; still `running`, never killed (the owner may have
-    started it): `needs_user`, naming its PID and its stage, with the options to wait for it or to kill it.
-  - never `just check`, `just verify`, `just build`, `just deps-audit`, `just screenshots` or any other step that
-    `verify` runs (`docs/tools/gates.md` › "The three gates"), even where the task's text names them: `check` is the
-    orchestrator's gate after this terminal, `verify` and its steps run only in the audit. A task step that names one
-    is left out and named in the report, never turned into a stop.
+    - its test files, each in the foreground, one after another, with the project's test runner;
+  - never `/check`, `/build`, `/verify`, `just omc gate run`, a command of `omc/bin/` or any other step that `verify`
+    runs (the project's `omc/bin/verify`), even where the task's text names them: `check` is the orchestrator's gate
+    after this terminal, `verify` and its steps run only in the audit. A task step that names one is left out and named
+    in the report, never turned into a stop.
 - **A fix of a `finding`**: the finding is fixed where it points, test first where it is code, and nothing else.
 
 ## 4. A design doubt
 
-A doubt is a question whose answer would change a rule or a guarded page (a `.md` under `docs/architecture`,
-`docs/design`, `docs/screens` or `docs/stories`, or `port.yaml`). First the gate: which rule or page would change. None:
-it is no doubt; it is decided here, as the task, the record and the code lead, and the report says how. One that would:
-nothing of it is edited. The work the doubt does not touch is done and committed (section 5), then the outcome is
-`needs_user`, and the report holds the block:
+A doubt is a question whose answer would change a rule or a protected document (a file matched by `paths.protected`).
+First the gate: which rule or page would change. None: it is no doubt; it is decided here, as the task, the record and
+the code lead, and the report says how. One that would: nothing of it is edited. The work the doubt does not touch is
+done and committed (section 5), then the outcome is `needs_user`, and the report holds the block:
 
 ```text
 DOUBT
@@ -99,14 +82,14 @@ options:
 pick: <the option it would pick, and why>
 ```
 
-It never edits a guarded page outside an apply task, never writes the log or a question file and never records a
+It never edits a protected document outside an apply task, never writes the log or a question file and never records a
 decision: what becomes of the doubt is the orchestrator's.
 
 **With an `answer`.** The rerun reads the answer and acts on it. An answer to act on is carried out in the code and the
-scenarios, as if the task had said it, and the task finished; never in a guarded page, which waits for the entry the
+tests, as if the task had said it, and the task finished; never in a protected document, which waits for the entry the
 owner's ruling becomes. An answer that leaves the doubt open is not guessed: the work goes on around the point, and the
-report names what waits for it. For an apply task the answer edits no page here: the entry stays recorded, the task
-ends `done`, and the report says that the entry carrying the ruling is applied at the end of the build.
+report names what waits for it. For an apply task the answer edits no page here: the entry stays recorded, the task ends
+`done`, and the report says that the entry carrying the ruling is applied at the end of the build.
 
 ## 5. Commit
 
@@ -141,15 +124,15 @@ OUTCOME {"outcome": "failed", "reason": "task 4 is conducted by the main session
 
 ## Never
 
-- Never edit a guarded page outside an apply task's skill; never edit the plan or the record, and never tick a task:
-  the orchestrator ticks it.
+- Never edit a protected document outside an apply task's skill; never edit the plan or the record, and never tick a
+  task: the orchestrator ticks it.
 - Never write the log or an entry, never record a decision, never write a question file: a doubt is `needs_user`.
-- Never run `just check`, `just verify`, `just build`, `just deps-audit` or another step of `verify`; never a build or
-  test beside another.
-- Never `needs_user` but for a design doubt (section 4), a path this run did not write (section 2), a run of the gate
-  tool holding the worktree's lock, and a plan and a record that disagree unclearly: anything else the task meets (a
-  finding of a tool outside the task, a budget, a warning) is named in the report and the task goes on to `done`.
+- Never run `/check`, `/build`, `/verify`, `just omc gate run` or another step of `verify`; never a build or test beside
+  another.
+- Never `needs_user` but for a design doubt (section 4), a path this run did not write (section 2), and a plan and a
+  record that disagree unclearly: anything else the task meets (a finding of a tool outside the task, a budget, a
+  warning) is named in the report and the task goes on to `done`.
 - Never skip, delete or loosen a test to pass.
 - Never start an agent or a skill that starts one or that talks to the owner: the `OUTCOME` line is the whole answer.
-- Never kill a `running` run of the gate tool.
+
 - Never `git add -A`, `git add .` or `git add -f`.

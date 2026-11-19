@@ -44,10 +44,9 @@ Every step of the task, against what the commits did:
 - **The Global Constraints and the Review Focus lines** of this task hold in the diff.
 - **Nothing beyond the task**: no change the task does not ask (a lag fixed elsewhere, a refactor, a file it does not
   list) unless the task's own work needs it; no test skipped, deleted or loosened.
-- **The guarded pages** (a `.md` under `docs/architecture`, `docs/design`, `docs/screens` or `docs/stories`, or
-  `port.yaml`) change only in an apply task's commit (its subject `Decision <n>: <title>`, the log and the pages
-  together), and say what the entry's `Decision` says, nothing more; a guarded page changed in any other commit is
-  Critical.
+- **The protected documents** (files matched by `paths.protected` of `omc/config.yaml`) change only in an apply task's
+  commit (its subject `Decision <n>: <title>`, the log and the pages together), and say what the entry's `Decision`
+  says, nothing more; a protected document changed in any other commit is Critical.
 - **The commits**: each stages the task's paths only, its message ends with the `Co-Authored-By` line.
 
 A step the commits leave undone, or a task the report of the task terminal says is waiting for a doubt, is reviewed as
@@ -66,9 +65,9 @@ what: <what is wrong, in one or two sentences, and what the fix is>
 ```
 
 **Critical**: a requirement of the task missing or broken, a test that does not test what the task says, a decision
-of the record contradicted, a guarded page changed outside an apply task. **Important**: a value not verbatim, a
+of the record contradicted, a protected document changed outside an apply task. **Important**: a value not verbatim, a
 change beyond the task, a missing case the task names, a Global Constraint broken. **Minor**: wording, naming, form.
-A finding whose fix needs a ruling (it would change a rule or a guarded page) says so in its `what`.
+A finding whose fix needs a ruling (it would change a rule or a protected document) says so in its `what`.
 
 ## The outcome
 
@@ -88,7 +87,7 @@ OUTCOME {"outcome": "failed", "reason": "a1b2c3d is no commit of this repository
 
 - Never edit a file, never commit, never fix a finding.
 - Never write the log or an entry, never record a decision, never write a question file.
-- Never build or test: no `just check`, `just verify`, `just build`, `just wiring-tests`, no gate.
+- Never build or test: no `/check`, `/build`, `/verify`, no `just omc gate run`, no gate.
 - No `just` command but `just decisions show`.
 - Never start an agent or a skill that starts one or that talks to the owner: the report and the `OUTCOME` line are
   the whole answer.

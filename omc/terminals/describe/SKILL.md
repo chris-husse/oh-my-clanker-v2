@@ -5,21 +5,21 @@ description: "Write the PR description into the message of the branch's one comm
 
 # describe
 
-A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: it reads what the
-branch changed, writes the PR description as the message of the branch's one commit, deletes the brief the branch
-came from in that commit (D12), and ends with one `OUTCOME` line. The forge fills the PR's title and text from that
-message, so no PR is opened here: the owner opens it after the push, which is the orchestrator's.
+A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: it reads what the branch
+changed, writes the PR description as the message of the branch's one commit, deletes the brief the branch came from in
+that commit, and ends with one `OUTCOME` line. The forge fills the PR's title and text from that message, so no PR is
+opened here: the owner opens it after the push, which is the orchestrator's.
 
-**Inputs** (in the prompt, one per line). `Root:` the worktree. `record:` the record's path,
-`docs/superpowers/specs/<date>-<slug>-design.md`. `brief:` `tasks/<slug>.md`, the brief the branch came from, or
-`none`.
+**Inputs** (in the prompt, one per line). `Root:` the worktree. `record:` the record's path, `<date>-<slug>-design.md`
+in `paths.specs` of `omc/config.yaml`. `brief:` `<briefs><slug>.md`, the brief the branch came from, or `none`;
+`<briefs>` is `paths.briefs` (a folder, ending with `/`), written out in each command.
 
-**It writes the message only.** It edits no file, changes no guarded page, writes no entry and no question file, and
-runs no build, no test and no gate. Its only writes are the message file `.cache/omc/describe.md`, the amend of the
+**It writes the message only.** It edits no file, changes no protected document, writes no entry and no question file,
+and runs no build, no test and no gate. Its only writes are the message file `.cache/omc/describe.md`, the amend of the
 commit's message and, with a brief, its removal. Its only `just` commands are `just omc git one-commit`,
 `just omc record`, `just omc gate passed`, `just omc reviewed`, `just decisions list` and `just decisions show`; the
-gates are read, never run. An amended message or a removed brief leaves the gates' passes and the review standing (the
-record's D16: they are compared by what changed, and the brief is a path they keep).
+gates are read, never run. An amended message or a removed brief leaves the gates' passes and the review standing (they
+are compared by what changed, and the briefs are a path they keep).
 
 **Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a
 command printed is written out in the next one.
@@ -33,10 +33,10 @@ command printed is written out in the next one.
 It prints `1 commits over the merge-base` and no path. More commits, or a path staged, is `failed` with that line or
 the paths: the branch is squashed and its tree committed before it is described.
 
-**The brief**, checked here, before anything is written: `brief: none` removes nothing. Any other value must be one
-file `tasks/<name>.md`, not `tasks/README.md`, with no other `/` in it; a directory, `tasks/README.md` or a path
-outside `tasks/` is `failed`, nothing written. A brief that is no longer in the tree (`test -f <root>/<brief>` fails)
-removes nothing.
+**The brief**, checked here, before anything is written: `brief: none` removes nothing. Any other value must be one file
+`<briefs><name>.md`, not `<briefs>README.md`, with no other `/` after `<briefs>`; a directory, `<briefs>README.md` or a
+path outside `<briefs>` is `failed`, nothing written. A brief that is no longer in the tree (`test -f <root>/<brief>`
+fails) removes nothing.
 
 ## 2. What it reads
 
@@ -64,7 +64,8 @@ Written to `.cache/omc/describe.md` (`mkdir -p .cache/omc` first):
 - A blank line.
 - **The body**, Markdown: what changed and why (the goal, the design's main choices, what changed, by area); the
   record's path; the decisions applied, one line each, `decision <n>: <title>`, or "no decision on this branch"; the
-  gates passed, as the tools answered; the changed screenshots and their judgements, from the last `Shots:` block, when the message holds one.
+  gates passed, as the tools answered; the changed screenshots and their judgements, from the last `Shots:` block, when
+  the message holds one.
 - The trailers of the old message (`Co-Authored-By:` lines), kept at its end.
 
 Scale it to the change: a few lines for a small one, a page at most for a large one. Never claim a test, a gate or a
@@ -76,11 +77,11 @@ change the diff and the tools do not show.
 (cd <root> && git commit --amend -F .cache/omc/describe.md && git log -1 --format=%s)
 ```
 
-When `brief` names `tasks/<slug>.md` (checked in step 1) and the file exists in the tree, it goes in the same commit
-(D12), and nothing else with it:
+When `brief` names `<briefs><slug>.md` (checked in step 1) and the file exists in the tree, it goes in the same commit,
+and nothing else with it:
 
 ```bash
-(cd <root> && git rm -q -- tasks/<slug>.md && git commit --amend --no-edit && git show --stat --format='%h %s' HEAD)
+(cd <root> && git rm -q -- <briefs><slug>.md && git commit --amend --no-edit && git show --stat --format='%h %s' HEAD)
 ```
 
 Then step 1's command again: still one commit, nothing staged.
@@ -103,7 +104,7 @@ OUTCOME {"outcome": "failed", "reason": "3 commits over the merge-base"}
 - Never edit a file of the tree, never remove a file but the brief named, never commit a path but the brief's
   removal.
 - Never write the log or an entry, never record a decision, never write a question file.
-- Never build or test: no `just check`, `just verify`, `just build`, `just wiring-tests`; the gates are read with
+- Never build or test: no `/check`, `/build`, `/verify`, no `just omc gate run`; the gates are read with
   `just omc gate passed` and `just omc reviewed`, never run.
 - Never claim what the diff and the tools do not show.
 - Never `git add -A`, `git add .` or `git add -f`.

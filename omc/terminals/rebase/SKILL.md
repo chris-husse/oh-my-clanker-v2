@@ -5,12 +5,12 @@ description: "Rebase the branch onto origin/main through just omc rebase, settle
 
 # rebase
 
-A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: it rebases the branch
-onto `origin/main` through `just omc rebase`, settles the log's conflicts at each stop with `just decisions resolve`,
-brings the log in line with `main` once the rebase is done, commits what that changed, and ends with one `OUTCOME`
-line, which is its whole answer. The log, the entry and the rebase step are `src/tools/decision-log/FORMAT.md`
-("Two branches at once" is the procedure this terminal follows); the tool's contract is the docstrings of
-`omc/tools/rebase.py`, and its answers are below.
+A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: it rebases the branch onto
+`origin/main` through `just omc rebase`, settles the log's conflicts at each stop with `just decisions resolve`, brings
+the log in line with `main` once the rebase is done, commits what that changed, and ends with one `OUTCOME` line, which
+is its whole answer. The log (`paths.decision_log` of `omc/config.yaml`), the entry and the rebase step are
+`omc/tools/decisions/FORMAT.md` ("Two branches at once" is the procedure this terminal follows); the tool's contract is
+the docstrings of `omc/tools/rebase.py`, and its answers are below.
 
 **Inputs** (in the prompt, one per line). `Root:` the worktree. `squash: yes` or `squash: no`: whether the branch is
 folded into one commit first (`just omc rebase --squash`), and so how the log's changes are committed. `phase: design`
@@ -18,11 +18,10 @@ or `phase: audit`: the phase that rebases; it frames the report and changes no s
 `answer: none`: the owner's ruling on the `needs_user` an earlier run returned at a stop (step 3), one of its options
 in its words; `none` on a first run.
 
-**It builds and tests nothing, in any phase.** No `just check`, `just verify`, `just build`, `just wiring-tests` and no
-gate: in /design nothing builds or tests before implementation (B16 of
-`docs/superpowers/specs/2026-11-16-defer-decision-application-to-implementation-design.md`), and in /audit the
-`check` after a rebase is the orchestrator's. The log is written only through `just decisions`; this terminal runs
-`resolve`, `renumber`, `trim` and `check` and nothing else of it.
+**It builds and tests nothing, in any phase.** No `/check`, `/build`, `/verify`, no `just omc gate run` and no gate: in
+/design nothing builds or tests before implementation, and in /audit the check after a rebase is the orchestrator's. The
+log is written only through `just decisions`; this terminal runs `resolve`, `renumber`, `trim` and `check` and nothing
+else of it.
 
 **The old merge-base is the tool's.** `just omc rebase` writes it to `.cache/omc/impact` before `git rebase` starts
 and never overwrites a mark that is there, so the mark is the oldest merge-base whose impact is still to be read, and
@@ -71,25 +70,25 @@ With `squash: yes`, `just omc rebase --squash`. It prints one JSON line and exit
 At each stop, its conflicted files (step 1's paths, or the JSON's `conflicts`, or after a `--continue`
 `git diff --name-only --diff-filter=U`):
 
-1. **The log among them** (`docs/reviews/design-decision-log.md`): `just decisions resolve`. It settles the log entry
-   by entry from git's three sides and stages it, printing `resolved: …` and `decision <n> dropped: …` per entry a
-   trim keeps out. It refuses an entry both sides changed differently: that is a ruling, `needs_user` below.
+1. **The log among them** (`paths.decision_log`): `just decisions resolve`. It settles the log entry by entry from git's
+   three sides and stages it, printing `resolved: …` and `decision <n> dropped: …` per entry a trim keeps out. It
+   refuses an entry both sides changed differently: that is a ruling, `needs_user` below.
 2. **The log was the stop's only conflicted file**: `GIT_EDITOR=true git rebase --continue`. It stops again: this
    step again, with the new stop's files. It ends the rebase: step 4.
 3. **Any other conflicted file**: the terminal merges it itself, keeping both sides. It reads each file's conflict
    (`git diff -- <path>`, the commit being replayed in `git log -1 REBASE_HEAD`, and `main`'s commits since the old
-   base) and writes the file with `main`'s change and the branch's both in it, the branch's ported into the form
-   `main` gave the file (a renamed file, a moved config, a rewritten section: the branch's addition carried into the
-   new place); a lock file (`uv.lock`, `package-lock.json`, `pubspec.lock`) is taken from `main` and regenerated over
-   the merged manifest (`uv lock`, `npm install --package-lock-only`, `dart pub get`). Then it stages the file and goes
-   on (step 1). It never returns an option that drops a side, merges by hand or aborts. Only two sides whose intents
+   base) and writes the file with `main`'s change and the branch's both in it, the branch's ported into the form `main`
+   gave the file (a renamed file, a moved config, a rewritten section: the branch's addition carried into the new
+   place); a lock file (`uv.lock`, `package-lock.json`, `pubspec.lock`) is taken from `main` and regenerated over the
+   merged manifest (`uv lock`, `npm install --package-lock-only`, `dart pub get`). Then it stages the file and goes on
+   (step 1). It never returns an option that drops a side, merges by hand or aborts. Only two sides whose intents
    exclude each other (`main` removes what the branch builds on, and no merge keeps both) are `needs_user`: that one
-   contradiction, each intent with what it produces, and the one it would pick.
-   **An entry `resolve` refused**: `needs_user`, the tool's message quoted. For it, the options say what each actually allows, since the log is never
+   contradiction, each intent with what it produces, and the one it would pick. **An entry `resolve` refused**:
+   `needs_user`, the tool's message quoted. For it, the options say what each actually allows, since the log is never
    edited by hand: for example the entry put right on `main` first, after which the paused rebase is abandoned by the
    owner's own `git rebase --abort` and a later run starts it again. The rebase is left paused (the log staged when
-   `resolve` settled it), never aborted, never skipped: the next run, given the ruled option as its `answer`, applies
-   it and continues (step 1).
+   `resolve` settled it), never aborted, never skipped: the next run, given the ruled option as its `answer`, applies it
+   and continues (step 1).
 4. **A `--continue` git refuses without a conflict** (a commit the resolution left empty, a hook that fails): its
    message quoted, `needs_user`; never `--skip`.
 
@@ -165,14 +164,13 @@ OUTCOME {"outcome": "failed", "reason": "git fetch origin main: could not resolv
 
 ## Never
 
-- Never build or test: no `just check`, `just verify`, `just build`, `just wiring-tests`, no gate, in any phase.
+- Never build or test: no `/check`, `/build`, `/verify`, no `just omc gate run`, no gate, in any phase.
 - Never `git rebase --abort` or `git rebase --skip`; a stop that is not the log's is left paused.
 - Never resolve the log but through `just decisions resolve`; every other conflicted file is merged here, both sides
   kept (step 3), never put to the owner as options to drop a side, to merge by hand or to abort.
 - Never merge, drop, move or renumber an entry by hand, never edit the log, never record a decision, never write a
   question file: what needs a ruling is `needs_user`.
-- Never edit a guarded page (a `.md` under `docs/architecture`, `docs/design`, `docs/screens` or `docs/stories`, or
-  `port.yaml`).
+- Never edit a protected document (a file matched by `paths.protected`).
 - Never `just omc impact --done`: the impact reading is not this terminal's.
 - Never start an agent or a skill that starts one or that talks to the owner: the `OUTCOME` line is the whole answer.
 - Never push.

@@ -1,20 +1,20 @@
 ---
 name: consistency
-description: "Read the branch's entries against each other, the record and the guarded pages they reach; return each conflict with its options."
+description: "Read the branch's entries against each other, the record and the protected documents they reach; return each conflict with its options."
 ---
 
 # consistency
 
 A terminal of the `omc/` pipeline. It runs in a fresh subagent and never speaks to the owner: it reads every entry of
-the branch against the other entries, the design record and the guarded pages each entry reaches, and returns each
+the branch against the other entries, the design record and the protected documents each entry reaches, and returns each
 conflict as a question with its options, ending with one `OUTCOME` line. A conflict is never settled here: asking it,
 recording the ruling and folding it into the record are the orchestrator's. The log and the entry are
-`src/tools/decision-log/FORMAT.md` ("The entry", "The names `Affected` takes").
+`omc/tools/decisions/FORMAT.md` ("The entry", "The names `Affected` takes").
 
-**Inputs** (in the prompt, one per line). `Root:` the worktree. `record:` the record's path,
-`docs/superpowers/specs/<date>-<slug>-design.md`.
+**Inputs** (in the prompt, one per line). `Root:` the worktree. `record:` the record's path, `<date>-<slug>-design.md`
+in `paths.specs` of `omc/config.yaml`.
 
-**It reads and changes nothing.** It edits no file, changes no guarded page, writes no entry and no question file,
+**It reads and changes nothing.** It edits no file, changes no protected document, writes no entry and no question file,
 commits nothing, and runs no build, no test and no gate. Its only `just` commands are `just decisions list` and
 `just decisions show`.
 
@@ -23,12 +23,11 @@ command printed (an id) is written out in the next one.
 
 ## 1. What it reads
 
-- **Every entry of the log** (`docs/reviews/design-decision-log.md`): `just decisions list`, then
-  `just decisions show <n>` for each. The log holds the branch's entries and no other. No entry: the outcome
-  `consistent` at once.
+- **Every entry of the log** (`paths.decision_log`): `just decisions list`, then `just decisions show <n>` for each. The
+  log holds the branch's entries and no other. No entry: the outcome `consistent` at once.
 - **The record** given.
-- **Every guarded page each entry's Affected names reach** (FORMAT.md › "The names `Affected` takes"): a theme file's
-  subtheme and its rules, a story, an architecture, screen, view or component page, at the heading the name gives.
+- **Every protected document each entry's Affected names reach** (FORMAT.md › "The names `Affected` takes"): a theme
+  file's subtheme and its rules, or the document a name reaches, at the heading the name gives.
 
 ## 2. Each entry
 
@@ -74,11 +73,10 @@ block, and `conflicts` carries it to the orchestrator.
 
 ## Never
 
-- Never edit a file: no guarded page (a `.md` under `docs/architecture`, `docs/design`, `docs/screens` or
-  `docs/stories`, or `port.yaml`), no record, no plan, no scenario, no code.
+- Never edit a file: no protected document (a file matched by `paths.protected`), no record, no plan, no code.
 - Never write the log or an entry, never record a decision, never write a question file, never commit.
 - Never settle a conflict: it is returned with its options.
-- Never build or test: no `just check`, `just verify`, `just build`, `just wiring-tests`, no gate.
+- Never build or test: no `/check`, `/build`, `/verify`, no `just omc gate run`, no gate.
 - No `just` command but `just decisions list` and `just decisions show`.
 - Never start an agent or a skill that starts one or that talks to the owner: the report and the `OUTCOME` line are
   the whole answer.
