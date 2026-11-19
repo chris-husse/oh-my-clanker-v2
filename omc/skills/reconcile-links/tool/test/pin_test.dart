@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:docs_links/docs_links.dart';
 import 'package:test/test.dart';
 
+/// The source layout: the stories and the design pages protected, the theme files design/T*.md, the reviews the
+/// question files.
+final _scope = Scope(protected: ['design/**', 'stories/**'], themes: ['design/T*.md'], questions: 'reviews');
+
 void main() {
   late Directory tmp, docs;
   String git(List<String> a) {
@@ -44,7 +48,7 @@ void main() {
     put('reviews/design-decision-log.md', '${read('reviews/design-decision-log.md')}\nBranch [W2]($w2).\n');
     final before = {for (final f in ['reviews/design-decision-log.md', 'reviews/r.md']) f: read(f)};
 
-    final r = pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!);
+    final r = pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!, _scope);
     expect(r.pinned, 2);
     expect(r.unpinnable, ['docs/reviews/design-decision-log.md:9: [x](nothere.md)']);
     expect(
@@ -57,9 +61,9 @@ void main() {
       expect(unlink(read(e.key)), unlink(e.value)); // the link-free text is unchanged
     }
     // what is left for links-check: the link no commit on main had; a second run pins nothing
-    expect([for (final p in checkVault(Vault.git(docs.path), git: GitHistory.of(docs.path))) '${p.kind} ${p.line}'],
+    expect([for (final p in checkVault(Vault.git(docs.path), _scope, git: GitHistory.of(docs.path))) '${p.kind} ${p.line}'],
         ['unpinned 9']);
-    expect(pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!).pinned, 0);
+    expect(pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!, _scope).pinned, 0);
   });
 
   test('pins a branch line whose target is gone from the working tree to the last commit on main with it', () {
@@ -73,11 +77,11 @@ void main() {
     put('reviews/design-decision-log.md', '# Decision Log\n\nBranch [W2]($old) and [W4]($live).\n');
     commit('branch');
 
-    final r = pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!);
+    final r = pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!, _scope);
     expect(r.pinned, 1);
     expect(r.unpinnable, isEmpty);
     expect(read('reviews/design-decision-log.md'), '# Decision Log\n\nBranch [W2]($old "git:$one") and [W4]($live).\n');
-    expect(checkVault(Vault.git(docs.path), git: GitHistory.of(docs.path)), isEmpty);
+    expect(checkVault(Vault.git(docs.path), _scope, git: GitHistory.of(docs.path)), isEmpty);
   });
 
   test('pins a link into a deleted decision log like any link whose target is gone', () {
@@ -87,11 +91,11 @@ void main() {
     File('${docs.path}/decision-log.md').deleteSync();
     put('reviews/r.md', '# R\n\n[9.1](../decision-log.md#9.1%20Old) and [x](../decision-log.md#Never).\n');
 
-    final report = pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!);
+    final report = pinLinks(Vault.git(docs.path), GitHistory.of(docs.path)!, _scope);
     expect(report.pinned, 1);
     expect(report.unpinnable, ['docs/reviews/r.md:3: [x](../decision-log.md#Never)']);
     expect(read('reviews/r.md'), '# R\n\n[9.1](../decision-log.md#9.1%20Old "git:$one") and [x](../decision-log.md#Never).\n');
-    expect([for (final p in checkVault(Vault.git(docs.path), git: GitHistory.of(docs.path))) '${p.kind} ${p.line}'],
+    expect([for (final p in checkVault(Vault.git(docs.path), _scope, git: GitHistory.of(docs.path))) '${p.kind} ${p.line}'],
         ['unpinned 3']);
   });
 }

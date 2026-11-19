@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-/// Where the vault and its decision log are, from `paths.decision_log` of the repository's `omc/config.yaml`
-/// (`docs/decision-log.md` when the file or the key is missing): the vault is the log path's top folder (the
-/// repository itself for a log at its root), the log a path relative to it.
+import 'scope.dart';
+
+/// Where the vault is and which of its files the tool reads, from `paths` of the repository's `omc/config.yaml`
+/// (each key's default when the file or the key is missing, as omc/tools/config.py has them): the vault is the top
+/// folder of `paths.decision_log` (the repository itself for a log at its root); the log, `paths.protected`,
+/// `paths.themes` and `paths.questions` become the vault-relative [Scope].
 class Layout {
-  Layout(this.vault, this.label, this.log);
+  Layout(this.vault, this.label, this.scope);
 
   /// The vault's absolute path.
   final String vault;
@@ -15,17 +18,22 @@ class Layout {
   /// The vault as the problems name it, relative to the repository (`docs`, or `.` for the repository itself).
   final String label;
 
+  /// The files the tool reads, relative to the vault.
+  final Scope scope;
+
   /// The decision log, a posix path relative to the vault.
-  final String log;
+  String get log => scope.log!;
 }
 
 const defaultLog = 'docs/decision-log.md';
+const defaultQuestions = 'docs/reviews/';
 
-/// The [Layout] of the repository at [repo]; StateError on a config that is no YAML mapping, a `paths` or
-/// `decision_log` of the wrong type, or a log path that leaves the repository.
+/// The [Layout] of the repository at [repo]; StateError on a config that is no YAML mapping, a key of the wrong
+/// type, a log path that leaves the repository, or a glob or the questions folder outside the vault (the tool reads
+/// only the vault, as the decisions tool refuses them).
 Layout layoutOf(String repo) {
   final config = File(p.join(repo, 'omc', 'config.yaml'));
-  var logPath = defaultLog;
+  Map paths = const {};
   if (config.existsSync()) {
     final Object? doc;
     try {
@@ -34,20 +42,47 @@ Layout layoutOf(String repo) {
       throw StateError('${config.path}: ${e.message}');
     }
     if (doc != null && doc is! Map) throw StateError('${config.path}: not a mapping');
-    final paths = doc is Map ? doc['paths'] : null;
-    if (paths != null && paths is! Map) throw StateError('${config.path}: paths is not a mapping');
-    final log = paths is Map ? paths['decision_log'] : null;
-    if (log != null && (log is! String || log.isEmpty)) {
-      throw StateError('${config.path}: paths.decision_log is not a path');
-    }
-    if (log is String) logPath = log;
+    final raw = doc is Map ? doc['paths'] : null;
+    if (raw != null && raw is! Map) throw StateError('${config.path}: paths is not a mapping');
+    if (raw is Map) paths = raw;
   }
+  String str(String key, String fallback) {
+    final v = paths[key];
+    if (v == null) return fallback;
+    if (v is! String || v.isEmpty) throw StateError('${config.path}: paths.$key is not a path');
+    return v;
+  }
+
+  List<String> globs(String key) {
+    final v = paths[key];
+    if (v == null) return const [];
+    if (v is! List || v.any((g) => g is! String || g.isEmpty)) {
+      throw StateError('${config.path}: paths.$key is not a list of globs');
+    }
+    return [for (final g in v) g as String];
+  }
+
+  final logPath = str('decision_log', defaultLog);
   final norm = p.posix.normalize(logPath);
   if (p.posix.isAbsolute(norm) || norm == '..' || norm.startsWith('../')) {
     throw StateError('paths.decision_log $logPath leaves the repository');
   }
   final slash = norm.indexOf('/');
   final label = slash < 0 ? '.' : norm.substring(0, slash);
-  return Layout(slash < 0 ? p.normalize(repo) : p.join(p.normalize(repo), label), label,
-      slash < 0 ? norm : norm.substring(slash + 1));
+  final prefix = slash < 0 ? '' : '$label/';
+  String inVault(String key, String path) {
+    if (!path.startsWith(prefix)) {
+      throw StateError("paths.$key '$path' lies outside the vault ${prefix.isEmpty ? './' : prefix} (the folder of "
+          'paths.decision_log)');
+    }
+    return path.substring(prefix.length);
+  }
+
+  final scope = Scope(
+    protected: [for (final g in globs('protected')) inVault('protected', g)],
+    themes: [for (final g in globs('themes')) inVault('themes', g)],
+    questions: inVault('questions', str('questions', defaultQuestions)),
+    log: slash < 0 ? norm : norm.substring(slash + 1),
+  );
+  return Layout(slash < 0 ? p.normalize(repo) : p.join(p.normalize(repo), label), label, scope);
 }

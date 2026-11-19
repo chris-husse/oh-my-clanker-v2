@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 
 import 'scan.dart';
+import 'scope.dart';
 import 'text.dart';
 import 'vault.dart';
 
@@ -26,9 +27,9 @@ final _storyHeading = RegExp(r'^([A-Z]+\d+(?:\.\d+)?) [—-] ');
 final _nodeHeading = RegExp(r'^(\d+(?:\.\d+)+) ');
 final _sceneFile = RegExp(r'^screens/definitions/([^/]+)\.md$'); // a screen page (the mock definitions retired 2026-11-08)
 
-/// Every reference target of the vault, by the token that names it.
+/// Every reference target of the vault, by the token that names it; the stories' ids from [scope]'s stories.
 class Index {
-  Index.of(Vault v) {
+  Index.of(Vault v, Scope scope) {
     void put(Map<String, Target> m, String k, Target t) {
       final old = m[k];
       if (old != null && old != t) throw StateError('"$k" is defined twice: ${old.file} and ${t.file}');
@@ -39,7 +40,7 @@ class Index {
       final scene = _sceneFile.firstMatch(f);
       if (scene != null && scene[1] != 'README') scenes[scene[1]!] = Target(f, null);
       for (final h in v.headings(f)) {
-        if (f.startsWith('stories/') && (h.level == 3 || h.level == 4)) {
+        if (scope.isStory(f) && (h.level == 3 || h.level == 4)) {
           final m = _storyHeading.firstMatch(h.text);
           if (m != null) put(stories, m[1]!, Target(f, h.text));
         } else if (f.startsWith('product/en/')) {

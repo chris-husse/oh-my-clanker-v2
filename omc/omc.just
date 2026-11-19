@@ -25,10 +25,10 @@ decisions *ARGS:
 design-integrity-check *ARGS:
     {{omc_py}} omc/tools/decisions/integrity.py "$@"
 
-# Check every link of the docs vault, the top folder of paths.decision_log (no LLM): escapes, dead files and headings, link form, unlinked references, wrong targets, the pins of the log and the reviews, the stories' rule references
+# Check the links of the docs vault, the top folder of paths.decision_log (no LLM), in the paths.protected and paths.themes files, the question files and the log: escapes, dead files and headings, link form, unlinked references, wrong targets, the pins of the log and the question files, the stories' rule references
 links-check:
     cd omc/skills/reconcile-links/tool && dart run bin/links_check.dart
 
-# Pin every link of the log and the reviews whose target is gone to a commit on main where its target existed; prints how many, and what it could not pin
+# Pin every link of the log and the question files whose target is gone to a commit on main where its target existed; prints how many, and what it could not pin
 pin-links:
     cd omc/skills/reconcile-links/tool && dart run bin/pin_links.dart

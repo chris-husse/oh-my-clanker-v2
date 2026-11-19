@@ -10,6 +10,7 @@ export 'src/references.dart';
 export 'src/repo.dart';
 export 'src/rules_refs.dart';
 export 'src/scan.dart';
+export 'src/scope.dart';
 export 'src/text.dart';
 export 'src/unlink.dart';
 export 'src/vault.dart';

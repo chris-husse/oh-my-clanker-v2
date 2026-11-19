@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:docs_links/docs_links.dart';
 import 'package:test/test.dart';
 
+/// The source layout: the stories and the design pages protected, the theme files design/T*.md, the reviews the
+/// question files.
+final _scope = Scope(protected: ['design/**', 'stories/**'], themes: ['design/T*.md'], questions: 'reviews');
+
 late Directory _tmp;
 
 /// A vault under a fresh temporary directory holding [files] (path -> content).
@@ -21,7 +25,7 @@ const _right = 'fb0b'; // sha256('T1.1 Tenant scope'), first 4 hex
 
 String _story(String refs) => '# User stories — the worker\n\n### W2 — Begin the shift\n\nCount.\n\n**Rules.** $refs\n';
 
-List<String> _kinds(Vault v) => [for (final p in checkRuleRefs(v)) '${p.kind} ${p.file}:${p.line}'];
+List<String> _kinds(Vault v) => [for (final p in checkRuleRefs(v, _scope)) '${p.kind} ${p.file}:${p.line}'];
 
 void main() {
   setUp(() => _tmp = Directory.systemTemp.createTempSync('rules-'));
@@ -41,7 +45,7 @@ void main() {
   });
 
   test('a reference with an old hash is stale-rule, and names the right hash', () {
-    final problems = checkRuleRefs(_vault({'design/T01-tenant.md': _rules, 'stories/worker.md': _story('T1.1@0000')}));
+    final problems = checkRuleRefs(_vault({'design/T01-tenant.md': _rules, 'stories/worker.md': _story('T1.1@0000')}), _scope);
     expect([for (final p in problems) p.kind], ['stale-rule']);
     expect(problems.single.detail, contains('T1.1@$_right'));
   });

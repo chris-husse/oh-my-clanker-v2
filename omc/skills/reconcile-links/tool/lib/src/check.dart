@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'history.dart';
 import 'references.dart';
 import 'scan.dart';
+import 'scope.dart';
 import 'text.dart';
 import 'vault.dart';
 
@@ -31,21 +32,13 @@ final _refDefRe = RegExp(r'^ {0,3}\[[^\]\n]+\]:[ \t]*\S', multiLine: true);
 
 int lineOfIn(String raw, int off) => raw.substring(0, off).split('\n').length;
 
-/// Whether [f] is a review file: under `reviews/`, or the decision log [log] (vault-relative, `paths.decision_log`).
-/// Review files are history whose links are pinned.
-bool isReviewFile(String f, [String? log]) => f.startsWith('reviews/') || f == log;
-
-/// Whether links-check checks [f]: every file under `design/` (the theme files and their README), `stories/` and
-/// every review file (isReviewFile, with [log]).
-bool isCheckedFile(String f, [String? log]) => f.startsWith('design/') || f.startsWith('stories/') || isReviewFile(f, log);
-
-/// Every link problem of the checked files (isCheckedFile, with [log]), sorted by file and line; their targets resolve
+/// Every link problem of the files [scope] checks (Scope.isChecked), sorted by file and line; their targets resolve
 /// against the whole vault. With [git], a link of the review files is checked as pinned history: a pinned link at its
 /// commit on main; an unpinned one resolves now like any link, and one whose target is gone is `unpinned`.
-List<Problem> checkVault(Vault v, {String label = 'docs', GitHistory? git, String? log}) {
-  final ix = Index.of(v);
+List<Problem> checkVault(Vault v, Scope scope, {String label = 'docs', GitHistory? git}) {
+  final ix = Index.of(v, scope);
   final problems = <Problem>[];
-  for (final f in v.markdown.where((f) => isCheckedFile(f, log))) {
+  for (final f in v.markdown.where(scope.isChecked)) {
     final raw = v.text(f);
     final masked = mask(raw);
     final starts = [0, for (var i = 0; i < raw.length; i++) if (raw.codeUnitAt(i) == 10) i + 1];
@@ -66,7 +59,7 @@ List<Problem> checkVault(Vault v, {String label = 'docs', GitHistory? git, Strin
 
     /// The check against today's vault of a link that resolves now: the link's text names the reference it links to.
     void checkToday(MdLink l, String target, String? heading) {
-      if (!l.image && !isReviewFile(target, log)) { // a link into a review file names that file's item, never a story
+      if (!l.image && !scope.isReview(target)) { // a link into a review file names that file's item, never a story
         final token = raw.substring(l.textStart, l.textEnd).replaceAll('`', '').trim();
         final want = ix.lookup(token);
         if (want != null && (want.file != target || (want.heading != null && want.heading != heading))) {
@@ -107,7 +100,7 @@ List<Problem> checkVault(Vault v, {String label = 'docs', GitHistory? git, Strin
         add(l.start, 'escape', 'link leaves $label/: $dest');
         continue;
       }
-      if (git != null && isReviewFile(f, log) && path.isNotEmpty) {
+      if (git != null && scope.isReview(f) && path.isNotEmpty) {
         final pin = l.pin;
         if (pin == null) {
           final heading = frag == null || frag.isEmpty || !target.endsWith('.md') ? null : decodePercent(frag);

@@ -33,7 +33,8 @@ void main() {
     });
 
     test('paths.decision_log of omc/config.yaml: the vault its top folder, the log relative to it', () {
-      put('omc/config.yaml', 'base: main\npaths:\n  protected: []\n  decision_log: notes/log/decisions.md  # the log\n');
+      put('omc/config.yaml',
+          'base: main\npaths:\n  protected: []\n  decision_log: notes/log/decisions.md  # the log\n  questions: notes/q/\n');
       final l = layoutOf(repo());
       expect(l.vault, p.join(repo(), 'notes'));
       expect(l.label, 'notes');
@@ -76,7 +77,7 @@ void main() {
   });
 
   test('the configured log is history: its link to a heading gone is unpinned, and pin-links pins it', () {
-    put('omc/config.yaml', 'paths:\n  decision_log: notes/the-log.md\n');
+    put('omc/config.yaml', 'paths:\n  decision_log: notes/the-log.md\n  questions: notes/reviews/\n');
     put('notes/stories/worker.md', '# Stories\n\n### W2 — Begin the shift\n\nText.\n\n### W3 — Gone soon\n\nText.\n');
     put('notes/the-log.md', '# Decision Log\n\n### 1 A ruling\n\nAbout [W3](stories/worker.md#W3%20—%20Gone%20soon).\n');
     git(['add', '-A']);
@@ -94,5 +95,86 @@ void main() {
     final again = StringBuffer();
     expect(linksCheck(repo(), again), 0);
     expect(again.toString(), 'OK\n');
+  });
+  test('a glob or the questions folder outside the vault is refused, as the decisions tool refuses it', () {
+    put('omc/config.yaml', 'paths:\n  decision_log: notes/log.md\n');
+    expect(() => layoutOf(repo()), throwsStateError); // the default questions, docs/reviews/
+    put('omc/config.yaml', 'paths:\n  decision_log: notes/log.md\n  questions: notes/q/\n  protected: [docs/**]\n');
+    expect(() => layoutOf(repo()), throwsStateError);
+  });
+
+  group('the files checked, from paths', () {
+    void commit() {
+      git(['add', '-A']);
+      git(['commit', '-q', '-m', 'c']);
+    }
+
+    List<String> problems() {
+      final out = StringBuffer();
+      linksCheck(repo(), out);
+      return [
+        for (final l in out.toString().split('\n'))
+          if (l.startsWith('PROBLEM: ')) l.substring('PROBLEM: '.length).split(': ').take(2).join(' ')
+      ];
+    }
+
+    test('with the defaults only the log is checked: docs/design/ is no folder of its own', () {
+      put('docs/decision-log.md', '# Log\n\n[gone](nothere.md)\n');
+      put('docs/design/x.md', '# X\n\n[gone](nothere.md)\n');
+      put('docs/stories/y.md', '# Y\n\n[gone](nothere.md)\n');
+      commit();
+      expect(problems(), ['docs/decision-log.md:3 unpinned']); // the log is history
+    });
+
+    test('the question files: every *.md directly under paths.questions, checked and pinned', () {
+      put('omc/config.yaml', 'paths:\n  questions: docs/questions/\n');
+      put('docs/x.md', '# X\n\n## Gone soon\n\nText.\n');
+      put('docs/questions/q1.md', '# Q1\n\n[x](../x.md#Gone%20soon) and [dead](nothere.md)\n');
+      put('docs/questions/deeper/q2.md', '# Q2\n\n[dead](nothere.md)\n');
+      put('docs/reviews/r.md', '# R\n\n[dead](nothere.md)\n');
+      commit();
+      final one = git(['rev-parse', 'HEAD']).substring(0, 12);
+      put('docs/x.md', '# X\n');
+      commit();
+      expect(problems(), ['docs/questions/q1.md:3 unpinned', 'docs/questions/q1.md:3 unpinned']);
+      final out = StringBuffer();
+      expect(pinLinksIn(repo(), out, StringBuffer()), 1); // nothere.md never existed: not pinnable
+      expect(out.toString(), startsWith('pinned 1 links\n'));
+      expect(File('${repo()}/docs/questions/q1.md').readAsStringSync(), contains('Gone%20soon "git:$one")'));
+    });
+
+    test('a protected glob: a broken link there is reported, one in an unprotected page is not', () {
+      put('omc/config.yaml', 'paths:\n  protected: [docs/spec/**/*.md]\n');
+      put('docs/spec/a.md', '# A\n\n[gone](nothere.md)\n');
+      put('docs/spec/deep/b.md', '# B\n\n[gone](../nothere.md)\n');
+      put('docs/spec/c.txt', '[gone](nothere.md)\n');
+      put('docs/other.md', '# O\n\n[gone](nothere.md)\n');
+      commit();
+      expect(problems(), ['docs/spec/a.md:3 dead-file', 'docs/spec/deep/b.md:3 dead-file']);
+    });
+
+    test('the theme files: paths.themes globs, checked, and the source of the stories\' rule references', () {
+      put('omc/config.yaml', 'paths:\n  protected: [docs/stories/*.md]\n  themes: [docs/themes/T*.md]\n');
+      put('docs/themes/T01-tenant.md', '# T1\n\n### T1.1 Tenant scope\n\n[gone](nothere.md)\n');
+      put('docs/themes/README.md', '# Themes\n\n[gone](nothere.md)\n');
+      put('docs/design/T02-flags.md', '# T2\n\n### T2.1 Flags\n');
+      put('docs/stories/worker.md',
+          '# S\n\n### W2 — Begin\n\n**Rules.** T1.1@${ruleHash('T1.1 Tenant scope')}, T2.1@${ruleHash('T2.1 Flags')}\n');
+      commit();
+      expect(problems(), ['docs/stories/worker.md:5 orphan-rule', 'docs/themes/T01-tenant.md:5 dead-file']);
+    });
+  });
+
+  test('globRegExp has config.matches\' semantics', () {
+    bool m(String g, String f) => globRegExp(g).hasMatch(f);
+    expect(m('docs/**/*.md', 'docs/a.md'), isTrue);
+    expect(m('docs/**/*.md', 'docs/x/y/a.md'), isTrue);
+    expect(m('docs/*.md', 'docs/x/a.md'), isFalse);
+    expect(m('docs/**', 'docs/x/a.png'), isTrue);
+    expect(m('docs/T?.md', 'docs/T1.md'), isTrue);
+    expect(m('docs/T[0-9]-*.md', 'docs/T5-x.md'), isTrue);
+    expect(m('docs/T[!0-9]*.md', 'docs/T5.md'), isFalse);
+    expect(m('docs/a.b.md', 'docs/aXb.md'), isFalse);
+    expect(m('docs/.hidden/*', 'docs/.hidden/x'), isTrue);
   });
 }

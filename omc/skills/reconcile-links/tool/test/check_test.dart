@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:docs_links/docs_links.dart';
 import 'package:test/test.dart';
 
+/// The source layout: the stories and the design pages protected, the theme files design/T*.md, the reviews the
+/// question files.
+final _scope = Scope(protected: ['design/**', 'stories/**'], themes: ['design/T*.md'], questions: 'reviews');
+
 late Directory _tmp;
 
 /// A vault under a fresh temporary directory: the base files plus [extra] (path -> content).
@@ -25,7 +29,7 @@ Vault _vault(Map<String, String> extra) {
   return Vault.dir(root.path);
 }
 
-List<String> _kinds(Vault v) => [for (final p in checkVault(v)) '${p.kind} ${p.file}:${p.line}'];
+List<String> _kinds(Vault v) => [for (final p in checkVault(v, _scope)) '${p.kind} ${p.file}:${p.line}'];
 
 const _w16 = '../stories/worker.md#W16%20—%20A%20replacement%20phone';
 
@@ -136,13 +140,13 @@ void main() {
   });
 
   test('a story id defined twice stops the check', () {
-    expect(() => checkVault(_vault({'stories/other.md': '# O\n\n### W2 — Again\n'})), throwsStateError);
+    expect(() => checkVault(_vault({'stories/other.md': '# O\n\n### W2 — Again\n'}), _scope), throwsStateError);
   });
 
   test('a mention: token, offsets and target pinned', () {
     final v = _vault({'reviews/x.md': '# X\n\nW16 and shift.preparing.\n'});
     final text = v.text('reviews/x.md');
-    final ms = mentionsIn(v, Index.of(v), 'reviews/x.md');
+    final ms = mentionsIn(v, Index.of(v, _scope), 'reviews/x.md');
     expect([for (final m in ms) (m.token, text.substring(m.start, m.end), m.start, linkTo(m.file, m.target))], [
       ('W16', 'W16', 5, _w16),
       ('shift.preparing', 'shift.preparing', 13, '../screens/definitions/shift.preparing.md'),
@@ -158,7 +162,7 @@ void main() {
     expect(_kinds(v), isEmpty);
     expect(unlink(v.text('design/README.md')), '# A\n\nW5 and `code` x.\n');
     expect(encodeAnchor('9.17 `lookback` applies'), '9.17%20%60lookback%60%20applies');
-    expect(linkTo('design/README.md', Index.of(v).stories['W5']!), dest);
+    expect(linkTo('design/README.md', Index.of(v, _scope).stories['W5']!), dest);
   });
 
   test('a raw backtick in an anchor is form, and the detail names the encoded anchor', () {
@@ -166,7 +170,7 @@ void main() {
       'stories/other.md': _other,
       'design/README.md': '# A\n\n[W5](../stories/other.md#W5%20—%20`lookback`%20applies%20to%20list%20calls) and `code`.\n',
     });
-    final ps = checkVault(v);
+    final ps = checkVault(v, _scope);
     expect([for (final p in ps) '${p.kind} ${p.file}:${p.line}'], ['form docs/design/README.md:3']);
     expect(ps.single.detail, contains('write #W5%20—%20%60lookback%60%20applies%20to%20list%20calls'));
     expect(unlink(v.text('design/README.md')), '# A\n\nW5 and `code`.\n');
@@ -208,7 +212,7 @@ void main() {
     }
 
     List<String> kinds() =>
-        [for (final p in checkVault(Vault.git(docs.path), git: GitHistory.of(docs.path))) '${p.kind} ${p.file}:${p.line}'];
+        [for (final p in checkVault(Vault.git(docs.path), _scope, git: GitHistory.of(docs.path))) '${p.kind} ${p.file}:${p.line}'];
     const log = '# Decision Log\n\n## 9. Devices\n\n### 9.1 Old\n\n'
         'About [W3](../stories/worker.md#W3%20—%20Gone%20soon) and [shift.preparing](../screens/definitions/shift.preparing.md).\n';
     const oldLog = '# Decision Log\n\n## 17. Owner notes\n\n'
@@ -353,8 +357,8 @@ void main() {
       'design/T02-x.md': '# T2\n\n### T2.1 Flags\n\nW16 and W2 on shift.preparing.\n',
     });
     bool mention(Problem p) => p.kind == 'unlinked';
-    final before = [for (final p in checkVault(v)) if (!mention(p)) '$p'];
-    final ix = Index.of(v);
+    final before = [for (final p in checkVault(v, _scope)) if (!mention(p)) '$p'];
+    final ix = Index.of(v, _scope);
     var wrapped = 0;
     for (final f in v.markdown) {
       final ms = mentionsIn(v, ix, f);
@@ -369,6 +373,6 @@ void main() {
     expect(File('${v.root}/design/T02-x.md').readAsStringSync(),
         contains('[W16](../stories/worker.md#W16%20—%20A%20replacement%20phone) and [W2]'));
     expect(before, ['PROBLEM: docs/reviews/x.md:5: dead-file: no such file: nothere.md']);
-    expect([for (final p in checkVault(Vault.dir(v.root))) '$p'], before);
+    expect([for (final p in checkVault(Vault.dir(v.root), _scope)) '$p'], before);
   });
 }

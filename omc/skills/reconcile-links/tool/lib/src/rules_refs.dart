@@ -3,27 +3,27 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'check.dart';
+import 'scope.dart';
 import 'vault.dart';
 
 final _rulesLineRe = RegExp(r'^\*\*Rules\.\*\* (.*)$', multiLine: true);
 final _refRe = RegExp(r'^(T\d+(?:\.\d+)*)@([0-9a-f]{4})$');
 final _subthemeRe = RegExp(r'^(T\d+(?:\.\d+)*) ');
-final _themeFileRe = RegExp(r'^design/T\d+-[^/]+\.md$');
 
 /// The hash a story's rule reference carries: the first 4 hex characters of the SHA-256 of the subtheme heading's
 /// text (UTF-8, the text after `### `).
 String ruleHash(String headingText) => sha256.convert(utf8.encode(headingText)).toString().substring(0, 4);
 
-/// Every problem of the stories' `**Rules.**` lines: each reference names a subtheme heading of a
-/// theme file (`design/T*.md`) and carries the hash of that heading's text.
-List<Problem> checkRuleRefs(Vault v, {String label = 'docs'}) {
+/// Every problem of the stories' (Scope.isStory) `**Rules.**` lines: each reference names a subtheme heading of a
+/// theme file (Scope.isTheme) and carries the hash of that heading's text.
+List<Problem> checkRuleRefs(Vault v, Scope scope, {String label = 'docs'}) {
   final heads = <String, String>{
-    for (final f in v.markdown.where(_themeFileRe.hasMatch))
+    for (final f in v.markdown.where(scope.isTheme))
       for (final h in v.headings(f))
         if (h.level >= 3 && _subthemeRe.hasMatch(h.text)) _subthemeRe.firstMatch(h.text)![1]!: h.text,
   };
   final out = <Problem>[];
-  for (final f in v.markdown.where((f) => f.startsWith('stories/'))) {
+  for (final f in v.markdown.where(scope.isStory)) {
     final raw = v.text(f);
     for (final m in _rulesLineRe.allMatches(raw)) {
       final line = lineOfIn(raw, m.start);

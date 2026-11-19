@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'check.dart';
 import 'history.dart';
 import 'scan.dart';
+import 'scope.dart';
 import 'text.dart';
 import 'vault.dart';
 
@@ -16,13 +16,13 @@ class PinReport {
 
 final _schemeRe = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:');
 
-/// Pins every unpinned link of the review files (isReviewFile, with [log]) whose target is gone from the working tree
+/// Pins every unpinned link of the review files (Scope.isReview) whose target is gone from the working tree
 /// to the newest commit on main at which it existed; a link that resolves is left as it is. A link whose target never
 /// existed on main is reported and left. Only the title ` "git:<sha>"` is added, so the link-free text stays as it
 /// was. Writes the changed files.
-PinReport pinLinks(Vault v, GitHistory git, {String label = 'docs', String? log}) {
+PinReport pinLinks(Vault v, GitHistory git, Scope scope, {String label = 'docs'}) {
   final report = PinReport();
-  for (final f in v.markdown.where((f) => isReviewFile(f, log))) {
+  for (final f in v.markdown.where(scope.isReview)) {
     final raw = v.text(f);
     final inserts = <(int, String)>[]; // offset of the closing parenthesis, the title to put before it
     var line = 1, counted = 0; // the line of offset counted; links come in order

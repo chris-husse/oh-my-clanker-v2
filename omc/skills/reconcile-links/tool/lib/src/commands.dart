@@ -7,8 +7,8 @@ import 'pin.dart';
 import 'rules_refs.dart';
 import 'vault.dart';
 
-/// `just links-check` over the repository at [repo] (its vault and log from layoutOf): every link problem of the
-/// checked files and of the stories' Rules references, as PROBLEM: lines, then `<n> problems` and 1, or `OK` and 0.
+/// `just links-check` over the repository at [repo] (its vault and scope from layoutOf): every link problem of the
+/// checked files (Scope.isChecked) and of the stories' Rules references, as PROBLEM: lines, then `<n> problems` and 1, or `OK` and 0.
 /// A repository without the vault's folder has nothing to check: `OK`.
 int linksCheck(String repo, StringSink out) {
   final layout = layoutOf(repo);
@@ -16,8 +16,8 @@ int linksCheck(String repo, StringSink out) {
   if (Directory(layout.vault).existsSync()) {
     final vault = Vault.git(layout.vault);
     problems
-      ..addAll(checkVault(vault, label: layout.label, git: GitHistory.of(layout.vault), log: layout.log))
-      ..addAll(checkRuleRefs(vault, label: layout.label))
+      ..addAll(checkVault(vault, layout.scope, label: layout.label, git: GitHistory.of(layout.vault)))
+      ..addAll(checkRuleRefs(vault, layout.scope, label: layout.label))
       ..sort();
   }
   for (final p in problems) {
@@ -45,7 +45,7 @@ int pinLinksIn(String repo, StringSink out, StringSink err) {
     err.writeln('pin-links: ${layout.vault} is not in a git repository with a main branch');
     return 2;
   }
-  final r = pinLinks(Vault.git(layout.vault), git, label: layout.label, log: layout.log);
+  final r = pinLinks(Vault.git(layout.vault), git, layout.scope, label: layout.label);
   out.writeln('pinned ${r.pinned} links');
   for (final u in r.unpinnable) {
     out.writeln('NOT PINNED: $u');
