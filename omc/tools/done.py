@@ -1,8 +1,9 @@
 """Is it done (the record's "Is it done: four records and one comparison", D16): `just omc gate passed | skip`,
 `reviewed [--record]` and `settled [--record]`. A record names the commit it was made at and holds for the tree of now
-when everything changed since that commit (the working tree and the index against it, plus the untracked files) starts
-with a prefix the record does not cover (`GATE_KEEP`, `REVIEW_KEEP`, `SETTLED_KEEP`). A settled design holds across
-the plan's commit and its ticks (`docs/superpowers/plans/` in `SETTLED_KEEP`, as in `GATE_KEEP`: the record of
+when everything changed since that commit (the working tree and the index against it, plus the untracked files) is
+a path the record does not cover (`gate_keep`, `review_keep`, `settled_keep`, of omc/config.yaml's `paths`). A
+settled design holds across the plan's commit and its ticks (`paths.plans` in `settled_keep`, as in `gate_keep`: the
+record of
 2026-11-18-omc-session-review-terminal-tab-names › "`/design` (changed)"), so `/design` started again after its `plan`
 step skips its hardening.
 
@@ -26,10 +27,22 @@ import repo  # noqa: E402
 
 Refused = config.Refused  # exit 2, `error: <why>`
 
-# What each record holds although it changed: path prefixes, one `startswith` each
-GATE_KEEP = ('docs/screens/shots/', 'test/e2e/baseline/', 'tasks/', 'docs/superpowers/plans/')
-REVIEW_KEEP = ('test/e2e/baseline/', 'tasks/')
-SETTLED_KEEP = ('tasks/', 'docs/superpowers/plans/')
+# What each record holds although it changed, of config.Paths [paths]: (folders, one `startswith` each; globs, one
+# config.matches each)
+GATE_NOTES = ('omc/bin/*.md',)  # the gates' notes
+
+
+def gate_keep(paths):
+    return (paths.briefs, paths.plans), paths.screenshots + paths.baselines + GATE_NOTES
+
+
+def review_keep(paths):
+    return (paths.briefs,), paths.baselines
+
+
+def settled_keep(paths):
+    return (paths.briefs, paths.plans), ()
+
 
 RUNS = os.path.join('.cache', 'gates', 'runs')
 SKIPS = os.path.join('.cache', 'omc', 'skips')
@@ -58,12 +71,13 @@ def changed_paths(root, commit):
 
 
 def holds(root, commit, keep):
-    """(True, []) when every path changed since [commit] starts with a prefix of [keep], else (False, the others);
-    (False, ['the commit is gone']) when git cannot find [commit]."""
+    """(True, []) when every path changed since [commit] starts with a folder of [keep] or matches one of its globs
+    (`gate_keep`), else (False, the others); (False, ['the commit is gone']) when git cannot find [commit]."""
     changed = changed_paths(root, commit)
     if changed is None:
         return False, [GONE]
-    others = [p for p in changed if not p.startswith(keep)]
+    folders, globs = keep
+    others = [p for p in changed if not (p.startswith(folders) or config.matches(p, globs))]
     return not others, others
 
 
@@ -151,11 +165,12 @@ def _skips(root, gate):
 
 def gate_passed(root, gate):
     """(True, 'passed: run <pid> at <head>' or 'skipped by the owner at <head>') for the newest full passed clean run
-    of [gate], else the newest skip of it, that holds with GATE_KEEP; else (False, 'not passed: <why>')."""
-    hit, why = _first_that_holds(root, _runs(root, gate), GATE_KEEP)
+    of [gate], else the newest skip of it, that holds with gate_keep; else (False, 'not passed: <why>')."""
+    keep = gate_keep(config.load(root).paths)
+    hit, why = _first_that_holds(root, _runs(root, gate), keep)
     if hit:
         return True, f'passed: {hit[1]} at {hit[0][:8]}'
-    skip, skip_why = _first_that_holds(root, _skips(root, gate), GATE_KEEP)
+    skip, skip_why = _first_that_holds(root, _skips(root, gate), keep)
     if skip:
         return True, f'skipped by the owner at {skip[0][:8]}'
     return False, f'not passed: {why or skip_why or "no full passed run started on a clean tree"}'
@@ -165,7 +180,7 @@ def gate_skip(root, gate):
     """Appends [gate] to `.cache/omc/skips/<HEAD sha>` (once); its path. Refused when the tree has changes the skip
     would not cover."""
     head = _head(root)
-    ok, others = holds(root, head, GATE_KEEP)
+    ok, others = holds(root, head, gate_keep(config.load(root).paths))
     if not ok:
         raise Refused(f'the tree has changes a skip would not cover: {", ".join(others)}')
     path = os.path.join(root, SKIPS, head)
@@ -208,22 +223,24 @@ def _record(root, directory, keep, what):
 
 
 def reviewed(root):
-    """(True, 'reviewed at <head>') when a review holds for this tree with REVIEW_KEEP, else (False, 'not reviewed:
+    """(True, 'reviewed at <head>') when a review holds for this tree with review_keep, else (False, 'not reviewed:
     <why>')."""
-    return _recorded(root, REVIEWED, REVIEW_KEEP, 'reviewed', 'the review', 'no review recorded')
+    return _recorded(root, REVIEWED, review_keep(config.load(root).paths), 'reviewed', 'the review',
+                     'no review recorded')
 
 
 def record_review(root):
     """`.cache/omc/reviewed/<HEAD sha>.json`; refused when the tree has changes a review would not cover."""
-    return _record(root, REVIEWED, REVIEW_KEEP, 'a review')
+    return _record(root, REVIEWED, review_keep(config.load(root).paths), 'a review')
 
 
 def settled(root):
-    """(True, 'settled at <head>') when a settled design holds for this tree with SETTLED_KEEP, else (False, 'not
+    """(True, 'settled at <head>') when a settled design holds for this tree with settled_keep, else (False, 'not
     settled: <why>')."""
-    return _recorded(root, SETTLED, SETTLED_KEEP, 'settled', 'the settled design', 'nothing settled recorded')
+    return _recorded(root, SETTLED, settled_keep(config.load(root).paths), 'settled', 'the settled design',
+                     'nothing settled recorded')
 
 
 def record_settled(root):
     """`.cache/omc/settled/<HEAD sha>.json`; refused when the tree has changes the record would not cover."""
-    return _record(root, SETTLED, SETTLED_KEEP, 'a settled design')
+    return _record(root, SETTLED, settled_keep(config.load(root).paths), 'a settled design')

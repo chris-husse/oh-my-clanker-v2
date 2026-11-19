@@ -135,6 +135,33 @@ class ConfigTest(unittest.TestCase):
                 with self.assertRaises(config.Refused):
                     config.models(cfg, role)
 
+    def test_paths_default_empty(self):
+        defaults = config.Paths(protected=(), screenshots=(), baselines=(), briefs='tasks/',
+                                specs='docs/superpowers/specs/', plans='docs/superpowers/plans/',
+                                decision_log='docs/decision-log.md', questions='docs/reviews/', themes=())
+        self.assertEqual(self.load_text(GOOD).paths, defaults)
+        self.assertEqual(config.load(REPO).paths, defaults)  # the generic file v2 ships
+        cfg = self.load_text(GOOD + 'paths:\n  protected: ["docs/design/**/*.md"]\n  specs: design/\n')
+        self.assertEqual((cfg.paths.protected, cfg.paths.specs, cfg.paths.plans),
+                         (('docs/design/**/*.md',), 'design/', 'docs/superpowers/plans/'))
+
+    def test_paths_reject_non_list(self):
+        self.assertRefused(GOOD + 'paths:\n  protected: docs/x\n', 'paths.protected')
+        self.assertRefused(GOOD + 'paths:\n  themes: [1]\n', 'paths.themes')
+        self.assertRefused(GOOD + 'paths:\n  briefs: [tasks/]\n', 'paths.briefs')
+        self.assertRefused(GOOD + 'paths:\n  specs: ""\n', 'paths.specs')
+        self.assertRefused(GOOD + 'paths:\n  screenshot: []\n', 'paths.screenshot')
+        self.assertRefused(GOOD + 'paths: [a]\n', '`paths`')
+
+    def test_matches(self):
+        self.assertTrue(config.matches('docs/design/a/b.md', ('docs/design/**/*.md',)))
+        self.assertTrue(config.matches('docs/design/b.md', ('docs/design/**/*.md',)))
+        self.assertFalse(config.matches('docs/design/a/b.md', ('docs/*.md',)))
+        self.assertTrue(config.matches('docs/a.md', ('src/**', 'docs/*.md')))
+        self.assertTrue(config.matches('docs/screens/shots/en/x.png', ('docs/screens/shots/**',)))
+        self.assertFalse(config.matches('docs/screens/x.png', ('docs/screens/shots/**',)))
+        self.assertFalse(config.matches('docs/a.md', ()))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -59,7 +59,7 @@ KEBAB = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 SLUG_FORM = re.compile(r'^[a-z0-9]+(-[a-z0-9]+){2,5}$')  # three to six words
 PULLED = 'OMC_DESIGN_PULLED'  # the re-exec's marker: the sha its pull reached
 SLUG = 'OMC_DESIGN_SLUG'  # the re-exec's slug, given to it so it is not asked twice
-NOTHING = 'nothing to start: `just design <brief-or-text>`, a brief (tasks/<name>.md) or a sentence'
+NOTHING = 'nothing to start: `just design <brief-or-text>`, a brief ({briefs}<name>.md) or a sentence'
 PROMPT = ('Reply with only a git branch slug for this piece of work: kebab-case, three to six lowercase ASCII words or '
           'numbers, nothing else. The work: {text}')
 
@@ -77,12 +77,13 @@ def ask_claude(prompt):
     return r.stdout
 
 
-def slug_of(args, ask):
+def slug_of(args, ask, briefs=config.Paths().briefs):
     """(the slug, the context text) of the command's arguments: one argument naming an existing `*.md` file gives its
     base name (kebab-case, else refused) and its text; anything else is free text joined by spaces, its slug the
-    answer of [ask] (a callable of the prompt), asked once more when its form is wrong, then refused."""
+    answer of [ask] (a callable of the prompt), asked once more when its form is wrong, then refused; no argument is
+    refused, naming [briefs], the folder of the briefs."""
     if not args:
-        raise Refused(NOTHING)
+        raise Refused(NOTHING.format(briefs=briefs))
     if len(args) == 1 and args[0].endswith('.md') and os.path.isfile(args[0]):
         name = os.path.basename(args[0])[:-len('.md')]
         if not KEBAB.match(name):
@@ -325,15 +326,15 @@ def main(argv=None):
     if args[:1] and args[0].startswith('--origin='):
         origin, args = args[0][len('--origin='):] or origin, args[1:]
     try:
-        if not args:
-            raise Refused(NOTHING)  # before the lock and the config
         cfg = config.load(repo.root())
+        if not args:
+            raise Refused(NOTHING.format(briefs=cfg.paths.briefs))  # before the lock
         primary = gitnexus.primary_root('.')
         with step(f'primary: on {cfg.base}, clean, not diverged', quick=True):
             check_primary(primary, cfg.base)
         with step('slug', quick=True) as s:
             # given: a re-exec's slug, not asked again
-            slug, text = slug_of(args, (lambda _prompt: given) if given else ask_claude)
+            slug, text = slug_of(args, (lambda _prompt: given) if given else ask_claude, cfg.paths.briefs)
             s.what = f'slug: {slug}'
         branch = cfg.branch_prefix + slug
         if sys.platform == 'darwin':

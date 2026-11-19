@@ -1,7 +1,7 @@
 # oh-my-clanker v2's own recipes; omc/ is what projects receive.
 py := "UV_PROJECT_ENVIRONMENT=" + justfile_directory() + "/.cache/venv uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache"
 
-# Every Python test script of omc/ and install/, one after the other; stops at the first red.
+# Every Python test script of omc/ and install/, one after the other; all run, and it fails when any is red.
 test:
     #!/usr/bin/env bash
     set -uo pipefail

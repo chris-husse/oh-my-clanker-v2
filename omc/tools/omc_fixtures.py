@@ -14,7 +14,34 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, 'omc.py')
-CONFIG = os.path.join(os.path.dirname(HERE), 'config.yaml')
+# The omc/config.yaml of every `Repo`: the shipped tiers and pin, and the paths the cases rely on (a committed
+# screenshot, a baseline a gate regenerates); every other path its default
+CONFIG = """base: main
+branch_prefix: feature/
+orchestrator-model: opus
+ask_for_provider_handoff: false
+models:
+  max: fable
+  medium: opus
+  low: sonnet
+complexity:
+  simple: low
+  medium: medium
+  high: orchestrator
+gitnexus:
+  origin: https://github.com/chris-husse/GitNexus.git
+  commit: d8683be63a1f061ef88d993d4446a63144405e57
+paths:
+  protected: []
+  screenshots: [docs/screens/shots/**]
+  baselines: [test/e2e/baseline/**]
+  briefs: tasks/
+  specs: docs/superpowers/specs/
+  plans: docs/superpowers/plans/
+  decision_log: docs/decision-log.md
+  questions: docs/reviews/
+  themes: []
+"""
 
 
 class Repo:
@@ -43,7 +70,7 @@ class Repo:
             r.git('clone', '-q', r.origin, r.work, cwd=r.root)
             r.git('symbolic-ref', 'HEAD', 'refs/heads/main')
             os.makedirs(os.path.join(r.work, 'omc'))
-            shutil.copy(CONFIG, os.path.join(r.work, 'omc', 'config.yaml'))
+            r.write(os.path.join('omc', 'config.yaml'), CONFIG)
             r.write('.gitignore', '.cache/\n')
             r.git('add', '--', '.gitignore', 'omc/config.yaml')
             r.git('commit', '-q', '-m', 'start')
@@ -81,6 +108,13 @@ class Repo:
         self.git('add', '--', path)
         self.git('commit', '-q', '-m', message)
         return self.git('rev-parse', 'HEAD').strip()
+
+    def set_config(self, old, new):
+        """Replaces [old] by [new] in the work clone's omc/config.yaml (once, [old] asserted there) and commits it."""
+        with open(os.path.join(self.work, 'omc', 'config.yaml'), encoding='utf-8') as f:
+            text = f.read()
+        assert old in text, f'{old!r} is not in omc/config.yaml'
+        return self.commit(os.path.join('omc', 'config.yaml'), text.replace(old, new, 1), f'config: {new}')
 
     def advance_origin(self, path, text):
         """Pushes one commit writing [path] to origin.git's main from a second clone; that commit's sha. The work

@@ -100,6 +100,12 @@ class RepoTest(unittest.TestCase):
         self.repo.commit(f'{PLANS}/2026-01-01-x-design.md', 'x\n', 'a design name outside the specs')
         self.assertOut(self.omc('record'), 1, 'no record committed on this branch\n')
 
+    def test_record_uses_specs_path(self):
+        self.repo.set_config('specs: docs/superpowers/specs/', 'specs: design/')
+        self.repo.commit(f'{SPECS}/2026-01-01-x-design.md', 'x\n', 'Design: x, under the default folder')
+        self.repo.commit('design/2026-01-01-y-design.md', 'y\n', 'Design: y')
+        self.assertOut(self.omc('record'), 0, 'design/2026-01-01-y-design.md\n')
+
     def test_no_origin_main_is_exit_2(self):
         self.repo.commit(f'{SPECS}/2026-01-01-x-design.md', 'x\n', 'Design: x')
         self.repo.git('update-ref', '-d', 'refs/remotes/origin/main')

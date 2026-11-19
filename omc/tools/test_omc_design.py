@@ -557,6 +557,11 @@ class DesignTest(unittest.TestCase):
         self.assertRefused(self.design())
         self.assertIsNone(self.read(self.wt_log))
 
+    def test_no_argument_names_the_briefs_path(self):
+        self.assertRefused(self.design(), 'nothing to start: `just design <brief-or-text>`, a brief (tasks/<name>.md)')
+        self.repo.set_config('briefs: tasks/', 'briefs: briefs/')
+        self.assertRefused(self.design(), 'nothing to start: `just design <brief-or-text>`, a brief (briefs/<name>.md)')
+
 
 if __name__ == '__main__':
     unittest.main()

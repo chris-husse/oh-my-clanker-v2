@@ -14,9 +14,6 @@ import config  # noqa: E402
 
 Refused = config.Refused  # the one refusal of every verb: exit 2, `error: <why>`
 
-SPECS = 'docs/superpowers/specs/'
-PLANS = 'docs/superpowers/plans/'
-
 # A plan's task: from its `### Task <n>: <title>` heading to the next `### ` or `## ` heading
 TASK = re.compile(r'^### Task (\d+):[ \t]*(.*?)\s*$')
 END = re.compile(r'^###? ')
@@ -78,14 +75,14 @@ def _added(root, directory, suffix):
 
 
 def records(root):
-    """The design records (`docs/superpowers/specs/…-design.md`) the branch added and committed since the
-    merge-base, sorted."""
-    return _added(root, SPECS, '-design.md')
+    """The design records (`<paths.specs>…-design.md`) the branch added and committed since the merge-base,
+    sorted."""
+    return _added(root, config.load(root).paths.specs, '-design.md')
 
 
 def plans(root):
-    """The plans (`docs/superpowers/plans/…-plan.md`) the branch added and committed since the merge-base, sorted."""
-    return _added(root, PLANS, '-plan.md')
+    """The plans (`<paths.plans>…-plan.md`) the branch added and committed since the merge-base, sorted."""
+    return _added(root, config.load(root).paths.plans, '-plan.md')
 
 
 def _tasks(lines):

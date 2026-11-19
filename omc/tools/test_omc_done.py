@@ -19,6 +19,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I leaves the script's directory off the path
+import config  # noqa: E402
 import done  # noqa: E402
 import omc  # noqa: E402
 from omc_fixtures import Repo  # noqa: E402
@@ -254,6 +255,22 @@ class DoneTest(unittest.TestCase):
         self.assertTrue(self.answer(1, 'settled').endswith(f'does not hold: {CODE}'))
         self.assertIn(CODE, self.assertRefused('settled', '--record'))
 
+    def test_gate_keep_from_config(self):
+        self.repo.set_config('screenshots: [docs/screens/shots/**]', 'screenshots: ["shots/**"]')
+        self.repo.set_config('plans: docs/superpowers/plans/', 'plans: plans/')
+        self.run_here()
+        self.repo.commit('shots/en/x.png', 'png\n', 'judged shot')
+        self.repo.commit('plans/x-plan.md', 'plan\n', 'Plan: x')
+        self.repo.write('omc/bin/check.md', 'the gate note\n')
+        self.passed()
+        self.repo.write('docs/superpowers/plans/x-plan.md', 'plan\n')  # the default folder, not this project's
+        self.assertTrue(self.not_passed().endswith('docs/superpowers/plans/x-plan.md'))
+        os.remove(os.path.join(self.repo.work, 'docs/superpowers/plans/x-plan.md'))
+        self.passed()
+        self.repo.write('src/b.txt', 'b\n')
+        self.assertTrue(self.not_passed().endswith('src/b.txt'))
+
+
 class CliTest(unittest.TestCase):
     """The entry itself, `python3 -I omc/tools/omc.py`, over one repository."""
 
@@ -299,9 +316,11 @@ class ComparisonTest(unittest.TestCase):
         self.assertIsNone(done.changed_paths(self.repo.work, 'deadbeef'))
 
     def test_holds_names_the_paths_its_list_does_not_keep(self):
-        self.assertEqual(done.holds(self.repo.work, self.old, done.GATE_KEEP), (True, []))
-        self.assertEqual(done.holds(self.repo.work, self.old, done.REVIEW_KEEP), (False, [SHOT]))
-        self.assertEqual(done.holds(self.repo.work, 'deadbeef', done.GATE_KEEP), (False, ['the commit is gone']))
+        paths = config.load(self.repo.work).paths
+        self.assertEqual(done.holds(self.repo.work, self.old, done.gate_keep(paths)), (True, []))
+        self.assertEqual(done.holds(self.repo.work, self.old, done.review_keep(paths)), (False, [SHOT]))
+        self.assertEqual(done.holds(self.repo.work, 'deadbeef', done.gate_keep(paths)),
+                         (False, ['the commit is gone']))
 
     @unittest.skip('Task 3')
     def test_the_worktree_id_is_the_gate_tools(self):
