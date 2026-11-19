@@ -26,8 +26,9 @@ import config  # noqa: E402
 
 # What omc/config.yaml's paths make of the tool, set by `configure` (on import, the default paths): the vault
 # (repo-relative, '' or ending with `/`), the log relative to it, the globs of the guarded pages (repo-relative), the
-# folder of the question files and the folder of the records (repo-relative, ending with `/`)
-VAULT = LOG = PROTECTED = QUESTIONS = SPECS = None
+# folder of the question files and the folder of the records (repo-relative, ending with `/`), the globs of the theme
+# files (repo-relative)
+VAULT = LOG = PROTECTED = QUESTIONS = SPECS = THEMES = None
 READ_VERBS = ('check', 'guard', 'pending', 'list')  # what an idle tool (no log, no protected page) answers silently
 FIELDS = ['Context', 'Decision', 'Automated', 'Affected', 'Source', 'Status']
 ENTRY_RE = re.compile(r'^### (\d+) (.+?)\s*$')
@@ -51,7 +52,6 @@ CONFLICT_RE = re.compile(r'^(<{7}|={7}|>{7})(?: |$)')  # a line git writes into 
 HEADING_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*$')
 FENCE_RE = re.compile(r'^\s*(`{3,}|~{3,})')
 STORY_HEADING_RE = re.compile(r'^([A-Z]+\d+(?:\.\d+)?) [—-] ')
-THEME_FILE_RE = re.compile(r'^design/T\d\d-[^/]+\.md$')
 RULE_LINE_RE = re.compile(r'^- \[(R\d+(?:\.(?:\d+|x))*-\d+)\] ')
 SUBTHEME_HEADING_RE = re.compile(r'^(T\d+(?:\.(?:\d+|x))*) ')
 PIN_RE = re.compile(r'^git:([0-9a-f]{7,40})$')  # a link title that pins the link to a commit on main (docs/LINKS.md)
@@ -194,17 +194,24 @@ def headings_of(text):
 
 def configure(paths, vault=None):
     """Sets the tool's paths from [paths] (config.Paths): the vault is [vault] (repo-relative; --docs) or else the top
-    folder of the log's path (the repository's root for a log there), the log relative to it. RefError when the log
-    lies outside the vault."""
-    global VAULT, LOG, PROTECTED, QUESTIONS, SPECS
+    folder of the log's path (the repository's root for a log there), the log relative to it. RefError when the log,
+    a glob of `paths.protected` or `paths.themes` (its literal part, up to its first wildcard) or `paths.questions`
+    lies outside the vault: the tool reads only the vault, so what lies outside would go unseen."""
+    global VAULT, LOG, PROTECTED, QUESTIONS, SPECS, THEMES
     if vault is None:
         vault = paths.decision_log.partition('/')[0] if '/' in paths.decision_log else ''
     vault = posixpath.normpath(vault) if vault else '.'
     log = posixpath.relpath(posixpath.normpath(paths.decision_log), vault)
     if log == '..' or log.startswith('../'):
         raise RefError(f'the log {paths.decision_log} is outside the vault {vault}/')
-    VAULT, LOG = ('' if vault == '.' else vault + '/'), log
-    PROTECTED, QUESTIONS, SPECS = tuple(paths.protected), paths.questions, paths.specs
+    prefix = '' if vault == '.' else vault + '/'
+    for key, value in [('protected', g) for g in paths.protected] + [('themes', g) for g in paths.themes] + \
+            [('questions', paths.questions)]:
+        if not re.split(r'[*?\[]', value, maxsplit=1)[0].startswith(prefix):
+            raise RefError(f"paths.{key} '{value}' lies outside the vault {prefix or './'} (the folder of "
+                           'paths.decision_log)')
+    VAULT, LOG = prefix, log
+    PROTECTED, QUESTIONS, SPECS, THEMES = tuple(paths.protected), paths.questions, paths.specs, tuple(paths.themes)
 
 
 configure(config.Paths())
@@ -267,8 +274,8 @@ class Resolved:
 
 class Vault:
     """The Markdown files under the vault, and the names `Affected` takes that need an index: the stories by id (from the
-    level-3 and level-4 headings of stories/*.md), the rules by id and the subthemes by id (from the theme files
-    design/T<nn>-*.md)."""
+    level-3 and level-4 headings of stories/*.md), the rules by id and the subthemes by id (from the theme files,
+    those `paths.themes` matches)."""
 
     def __init__(self, docs_dir):
         self.root = os.path.abspath(docs_dir)
@@ -286,7 +293,7 @@ class Vault:
                     m = STORY_HEADING_RE.match(h.text)
                     if h.level in (3, 4) and m:
                         self._put(self.stories, m.group(1), Target(f, h.text))
-            elif THEME_FILE_RE.match(f):
+            elif config.matches(VAULT + f, THEMES):
                 for h in self.headings(f):
                     m = SUBTHEME_HEADING_RE.match(h.text)
                     if h.level >= 2 and m:

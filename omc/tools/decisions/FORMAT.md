@@ -54,7 +54,7 @@ name the page it deletes.
 
 | Name | Reaches | Written as |
 |---|---|---|
-| a rule, `R9.3-2` | the theme file `docs/design/T<nn>-*.md` holding its line `- [R9.3-2] …` | `R9.3-2` |
+| a rule, `R9.3-2` | the theme file (`paths.themes`) holding its line `- [R9.3-2] …` | `R9.3-2` |
 | a subtheme or a theme, `T9.3`, `T9` | the theme file holding its heading | `T9.3` |
 | a story, `W9.2` (level-3 or level-4 heading `W9.2 — …` of `docs/stories/*.md`) | its stories page | its link, `[W9.2](../stories/worker.md#W9.2%20—%20An%20expense)` |
 | a scene, `shift.expense` | `docs/screens/definitions/shift.expense.md` | its link; the plain id for a page deleted on the branch |

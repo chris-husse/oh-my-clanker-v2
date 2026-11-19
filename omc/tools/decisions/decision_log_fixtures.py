@@ -13,10 +13,11 @@ import config  # noqa: E402
 import omc_fixtures  # noqa: E402
 
 # The paths of the vault FIXTURE: the log in docs/reviews/, the question files beside it, the guarded pages every *.md
-# of four folders and one data file
+# of four folders and one data file, the theme files design/T<nn>-*.md
 PATHS = config.Paths(protected=('docs/architecture/**/*.md', 'docs/design/**/*.md', 'docs/screens/**/*.md',
                                 'docs/stories/**/*.md', 'docs/architecture/objects/port.yaml'),
-                     decision_log='docs/reviews/design-decision-log.md', questions='docs/reviews/')
+                     decision_log='docs/reviews/design-decision-log.md', questions='docs/reviews/',
+                     themes=('docs/design/T[0-9][0-9]-*.md',))
 
 
 def config_text(paths):

@@ -903,6 +903,35 @@ class ConfigTest(unittest.TestCase):
         finally:
             decisions.configure(PATHS)
 
+    def test_protected_outside_vault_refused(self):
+        self.configure(protected=('docs/design/**/*.md', 'spec/**'))
+        for verb in (['check'], ['list'], ['add-decision', '--title', 'T', '--context', 'C.', '--decision', 'D.']):
+            r = self.run_tool(*verb)
+            self.assertEqual((r.returncode, r.stdout, r.stderr),
+                             (2, '', "error: paths.protected 'spec/**' lies outside the vault docs/ (the folder of "
+                                     'paths.decision_log)\n'), verb)
+        r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'integrity.py')], cwd=self.repo.work,
+                           env=self.repo.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("paths.protected 'spec/**' lies outside the vault docs/", r.stderr)
+
+    def test_questions_outside_vault_refused(self):
+        self.configure(decision_log='notes/log.md')  # questions stays docs/reviews/
+        r = self.run_tool('check')
+        self.assertEqual((r.returncode, r.stderr), (2, "error: paths.questions 'docs/reviews/' lies outside the vault "
+                                                       'notes/ (the folder of paths.decision_log)\n'), r.stdout)
+
+    def test_themes_from_config(self):
+        self.configure(protected=('docs/**/*.md',), themes=('docs/rules/*.md',))
+        self.repo.commit('docs/decision-log.md', LOG_HEAD, 'the log')
+        self.repo.write('docs/rules/shift.md', T05)  # not design/T<nn>-*.md: a theme file only through paths.themes
+        self.repo.write('docs/design/T05-the-shift.md', T05.replace('R5.2.1-1', 'R5.2.1-2'))  # no theme file here
+        r = self.run_tool('add-decision', '--title', 'T', '--context', 'C.', '--decision', 'D.', '--affected', 'R5.2.1-1')
+        self.assertEqual((r.returncode, r.stdout), (0, '1\n'), r.stderr)
+        r = self.run_tool('add-decision', '--title', 'U', '--context', 'C.', '--decision', 'D.', '--affected', 'R5.2.1-2')
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn('no such page: R5.2.1-2', r.stderr)
+
     def test_log_path_from_config(self):
         self.configure(protected=('notes/pages/*.md',), decision_log='notes/log.md', questions='notes/')
         self.repo.commit('notes/log.md', LOG_HEAD, 'the log')
