@@ -13,9 +13,11 @@ working tree, never omc/VERSION or omc/bin/).
   as the project has it and listed `KEPT <path> (<why>)`. omc/bin/ is never touched; a file only the project has
   stays.
 - Then, either way: omc/VERSION is v2's HEAD; `.claude/skills/<name>` links to ../../omc/pipeline/<name> (brainstorm,
-  design, implement, audit), ../../omc/terminals/<name> (check, build, verify) and ../../omc/skills/<name> (each);
-  the justfile imports omc/omc.just (created when missing); .claude/settings.json holds omc's two SessionStart hooks
-  (added only when no hook runs the same command). Each is left alone when already so, so a second run is a no-op.
+  design, implement, audit), ../../omc/terminals/<name> (check, build, verify) and ../../omc/skills/<name> (each),
+  when the project has the skill's SKILL.md; an update links only a skill new since the base, so a skill or link the
+  project deleted stays deleted, listed `KEPT .claude/skills/<name> (deleted here)`; the justfile imports
+  omc/omc.just (created when missing); .claude/settings.json holds omc's two SessionStart hooks (added only when no
+  hook runs the same command). Each is left alone when already so, so a second run is a no-op.
 - Then `claude /oh-my-clanker` in the project (replacing this process), unless `--no-launch`.
 Exit 0 when done, 1 when an update left conflicts (VERSION still moves; the skill resolves them), 2 when refused.
 The standard library only."""
@@ -285,9 +287,13 @@ def install(project):
     B = tree(base) if base else {}
     content = blobs([oid for _, oid in T.values()] + [oid for _, oid in B.values()])
 
+    # Every skill of T is linked on a fresh install; an update links only a skill new in T (or moved), so a skill or
+    # link the project deleted stays deleted
     links = skill_links(T)
+    old = skill_links(B)
+    new = {n: target for n, target in links.items() if old.get(n) != target}
     skills_dir = os.path.join(project, '.claude', 'skills')
-    for name in sorted(links):
+    for name in sorted(new):
         link = os.path.join(skills_dir, name)
         if os.path.lexists(link) and not os.path.islink(link):
             raise Refused(f'.claude/skills/{name} is the project\'s own; omc links its skill there')
@@ -315,6 +321,14 @@ def install(project):
             os.remove(link)
     for name, target in sorted(links.items()):
         link = os.path.join(skills_dir, name)
+        there = os.path.isfile(os.path.join(project, 'omc', target[len('../../omc/'):], 'SKILL.md'))
+        if name not in new:
+            if not there or not os.path.lexists(link):
+                print(f'KEPT .claude/skills/{name} (deleted here)')
+            continue
+        if not there:
+            print(f'KEPT .claude/skills/{name} (deleted here)')
+            continue
         if os.path.islink(link):
             if os.readlink(link) == target:
                 continue

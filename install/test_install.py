@@ -341,6 +341,41 @@ class Update(Case):
         self.assertEqual(self.read('omc/tools/b.txt'), 'project b\n')
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/tools/c.txt')))
 
+    def deleted_explain(self):
+        self.installed()
+        self.git(self.project, 'rm', '-q', '-r', 'omc/skills/explain', '.claude/skills/explain')
+        self.commit(self.project, 'no explain')
+
+    def test_update_deleted_skill_changed_in_omc_stays_unlinked(self):
+        self.deleted_explain()
+        self.v2_commit({'omc/skills/explain/SKILL.md': 'explain, better\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        lines = r.stdout.splitlines()
+        self.assertIn('KEPT omc/skills/explain/SKILL.md (deleted here, changed in omc)', lines)
+        self.assertIn('KEPT .claude/skills/explain (deleted here)', lines)
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude/skills/explain')))
+        self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/skills/explain')))
+
+    def test_update_deleted_skill_untouched_in_omc_stays_unlinked(self):
+        self.deleted_explain()
+        self.v2_commit({'omc/tools/a.txt': 'A\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('KEPT .claude/skills/explain (deleted here)', r.stdout.splitlines())
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude/skills/explain')))
+        self.assertEqual(self.read('omc/tools/a.txt'), 'A\n')
+
+    def test_update_links_a_skill_new_in_omc(self):
+        self.installed()
+        self.v2_commit({'omc/skills/pose-questions/SKILL.md': 'pose\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        link = os.path.join(self.project, '.claude/skills/pose-questions')
+        self.assertEqual(os.readlink(link), '../../omc/skills/pose-questions')
+        self.assertTrue(os.path.isfile(os.path.join(link, 'SKILL.md')))
+        self.assertNotIn('KEPT', r.stdout)
+
     def test_update_leaves_bin(self):
         self.installed()
         self.write(self.project, 'omc/bin/check', 'project check\n')
