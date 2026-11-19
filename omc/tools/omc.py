@@ -175,6 +175,10 @@ def answer(yes, line):
 
 def gate(args):
     root = repo.root()
+    if args.ask == 'run':
+        return done.gate_run(root, args.gate, args.args)
+    if args.args:
+        raise Refused(f'gate {args.ask} takes no arguments after the gate')
     if args.ask == 'skip':
         done.gate_skip(root, args.gate)
         return 0
@@ -285,10 +289,15 @@ def parser():
             s.add_argument('--done', action='store_true', help='remove the mark .cache/omc/impact (absent is fine)')
             s.set_defaults(handler=impact)
         elif verb == 'gate':
-            s = verbs.add_parser('gate', help='has the gate a run, or the owner\'s skip, that holds for this tree; '
-                                              'skip writes the owner\'s skip')
+            s = verbs.add_parser('gate', help='run runs omc/bin/<gate> [ARGS] at the root (output teed to '
+                                              '.cache/omc/gates/<gate>.log; exit 0 of a full run started on a clean '
+                                              'tree records a pass; its exit code); passed: has the gate a pass, or '
+                                              'the owner\'s skip, that holds for this tree; skip writes the owner\'s '
+                                              'skip')
             s.add_argument('ask', choices=config.VERBS['gate'])
-            s.add_argument('gate', choices=('check', 'verify'))
+            s.add_argument('gate', choices=config.GATES)
+            s.add_argument('args', nargs=argparse.REMAINDER, metavar='ARGS',
+                           help="run only: passed to omc/bin/<gate>; a run with ARGS records no pass")
             s.set_defaults(handler=gate)
         elif verb == 'reviewed':
             s = verbs.add_parser('reviewed', help='has a review that holds for this tree; --record writes one')

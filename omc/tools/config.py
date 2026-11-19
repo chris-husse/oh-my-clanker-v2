@@ -15,7 +15,7 @@ import yaml
 
 # Every verb of `just omc` and the words it takes after it (omc/tools/omc.py)
 VERBS = {'enter': (), 'record': (), 'plan': (), 'git': ('rebased-on', 'one-commit', 'clean'), 'rebase': (),
-         'impact': (), 'gate': ('passed', 'skip'), 'reviewed': (), 'settled': (), 'models': (), 'handoff': (),
+         'impact': (), 'gate': ('run', 'passed', 'skip'), 'reviewed': (), 'settled': (), 'models': (), 'handoff': (),
          'lint': (), 'gitnexus': ('install', 'refresh', 'query', 'context', 'impact', 'cypher'),
          'title': ('set', 'release', 'apply'), 'shell-integration': ('fish',), 'pass': ('harden', 'consistency')}
 # The four skills of omc/pipeline/, the words `just omc enter` takes

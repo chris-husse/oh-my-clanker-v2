@@ -4,10 +4,10 @@ and the comparison that says whether one holds for the tree of now. Run from the
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_done.py
 Each case gets its own temporary repository from omc_fixtures' `Repo` (a bare origin.git and a work clone on
 main, the caller's GIT_ variables removed and a private GIT_CONFIG_GLOBAL); the verbs run through `omc.main` in this
-process under that environment, and CliTest runs the entry as a subprocess. A gate run is the gate tool's status
-file, written here in its contract's form (docs/tools/gates.md › "The status file")."""
+process under that environment, and CliTest runs the entry as a subprocess. A gate's command is a stub
+`omc/bin/<gate>` shell script, committed; a pass is the record `just omc gate run` writes, or one written here in its
+form (`write_pass`)."""
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -24,8 +24,6 @@ import done  # noqa: E402
 import omc  # noqa: E402
 from omc_fixtures import Repo  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(HERE))
-GATES = os.path.join(ROOT, 'src', 'tools', 'gates')
 CODE = 'src/a.txt'
 SHOT = 'docs/screens/shots/en/x.png'
 BASELINE = 'test/e2e/baseline/x.json'
@@ -35,20 +33,21 @@ def short(repo, ref='HEAD'):
     return repo.git('rev-parse', '--short=8', ref).strip()
 
 
-def write_run(root, pid, head, stage='check', verdict='passed', partial=False, dirty=False, worktree_id=None,
-              started=None):
-    """The gate tool's status file `.cache/gates/runs/<pid>.json` of a finished run at [head] (8 characters);
-    [worktree_id] that of [root] when not given."""
-    status = {'ok': verdict == 'passed', 'pid': pid, 'stage': stage, 'state': 'done', 'verdict': verdict,
-              'partial': partial, 'holds': stage != 'check', 'started': started or time.strftime('%Y-%m-%dT%H:%M:%S'),
-              'elapsed': 1.0, 'head': head, 'dirty': dirty, 'current_step': None, 'failures': [], 'steps': [],
-              'log': f'/tmp/apuntalo-gates/x/{stage}-{pid}.log',
-              'worktree_id': done.worktree_id(root) if worktree_id is None else worktree_id, 'prefix': 'apuntalo'}
-    path = os.path.join(root, '.cache', 'gates', 'runs', f'{pid}.json')
+def write_pass(root, head, gate='check', at=None):
+    """A pass record `.cache/omc/passes/<gate>/<head>.json`, as `just omc gate run` writes it."""
+    path = os.path.join(root, '.cache', 'omc', 'passes', gate, f'{head}.json')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
-        json.dump(status, f)
+        json.dump({'gate': gate, 'head': head, 'at': at or time.strftime('%Y-%m-%dT%H:%M:%S')}, f)
     return path
+
+
+def write_bin(repo, gate='check', body='exit 0', mode=0o755):
+    """Commits `omc/bin/<gate>`, a shell script of [body], with [mode]."""
+    path = os.path.join('omc', 'bin', gate)
+    repo.write(path, f'#!/bin/sh\n{body}\n')
+    os.chmod(os.path.join(repo.work, path), mode)
+    return repo.commit(path, f'#!/bin/sh\n{body}\n', f'bin: {gate}')
 
 
 class DoneTest(unittest.TestCase):
@@ -93,8 +92,16 @@ class DoneTest(unittest.TestCase):
         self.assertTrue(r.stderr.startswith('error: '), r.stderr)
         return r.stderr
 
-    def run_here(self, pid=100, head=None, **kw):
-        return write_run(self.repo.work, pid, head or short(self.repo), **kw)
+    def pass_here(self, head=None, **kw):
+        return write_pass(self.repo.work, head or self.repo.git('rev-parse', 'HEAD').strip(), **kw)
+
+    def run_gate(self, gate='check', *args):
+        """`just omc gate run <gate> <args>`: the CompletedProcess."""
+        return self.omc('gate', 'run', gate, *args)
+
+    def passes(self):
+        return sorted(os.path.relpath(os.path.join(d, f), self.repo.work)
+                      for d, _, fs in os.walk(os.path.join(self.repo.work, '.cache', 'omc', 'passes')) for f in fs)
 
     def passed(self, gate='check'):
         return self.answer(0, 'gate', 'passed', gate)
@@ -104,13 +111,89 @@ class DoneTest(unittest.TestCase):
         self.assertTrue(line.startswith('not passed: '), line)
         return line
 
-    # ------------------------------------------------------------------------------------------- a gate run holds
-    def test_a_full_clean_passed_run_holds(self):
-        self.run_here(pid=4242)
-        self.assertEqual(self.passed(), f'passed: run 4242 at {short(self.repo)}')
+    # ------------------------------------------------------------------------------------------------- gate run
+    def test_run_missing_bin_refused(self):
+        self.assertIn('omc/bin/check', self.assertRefused('gate', 'run', 'check'))
+        write_bin(self.repo, 'check', mode=0o644)
+        self.assertIn('not executable', self.assertRefused('gate', 'run', 'check'))
+        self.assertEqual(self.passes(), [])
 
+    def test_run_records_pass_on_clean_tree(self):
+        write_bin(self.repo, 'check', 'echo out; echo err >&2; pwd')
+        sha = self.repo.git('rev-parse', 'HEAD').strip()
+        r = self.run_gate('check')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, f'out\nerr\n{self.repo.work}\n')
+        with open(os.path.join(self.repo.work, '.cache', 'omc', 'gates', 'check.log'), encoding='utf-8') as f:
+            self.assertEqual(f.read(), r.stdout)
+        self.assertEqual(self.passes(), [f'.cache/omc/passes/check/{sha}.json'])
+        with open(os.path.join(self.repo.work, self.passes()[0]), encoding='utf-8') as f:
+            rec = json.load(f)
+        self.assertEqual((sorted(rec), rec['gate'], rec['head']), (['at', 'gate', 'head'], 'check', sha))
+        self.assertEqual(self.passed(), f'passed: run at {sha[:8]}')
+        self.not_passed('verify')
+
+    def test_run_with_args_passes_them_and_records_nothing(self):
+        write_bin(self.repo, 'check', 'echo "$@"')
+        r = self.run_gate('check', 'a', '-v', '--only', 'x')
+        self.assertEqual((r.returncode, r.stdout), (0, 'a -v --only x\n'), r.stderr)
+        self.assertEqual(self.passes(), [])  # a partial run is not a pass
+        self.assertEqual(self.not_passed(), 'not passed: no passed run started on a clean tree')
+
+    def test_run_truncates_its_log(self):
+        write_bin(self.repo, 'check', 'echo "$1"')
+        self.run_gate('check', 'first')
+        self.run_gate('check', 'second')
+        with open(os.path.join(self.repo.work, '.cache', 'omc', 'gates', 'check.log'), encoding='utf-8') as f:
+            self.assertEqual(f.read(), 'second\n')
+
+    def test_run_dirty_start_records_nothing(self):
+        write_bin(self.repo, 'check', 'rm -f src/new.txt')
+        self.repo.write('src/new.txt', 'new\n')
+        self.assertEqual(self.run_gate().returncode, 0)
+        self.assertEqual(self.passes(), [])
+        self.assertEqual(self.not_passed(), 'not passed: no passed run started on a clean tree')
+
+    def test_run_failure_passes_code(self):
+        write_bin(self.repo, 'check', 'echo red; exit 3')
+        r = self.run_gate()
+        self.assertEqual((r.returncode, r.stdout), (3, 'red\n'))
+        self.assertEqual(self.passes(), [])
+        self.not_passed()
+
+    def test_pass_survives_keep_paths(self):
+        write_bin(self.repo, 'check')
+        self.assertEqual(self.run_gate().returncode, 0)
+        self.repo.commit('omc/bin/check.md', 'a known red\n', 'gate note')
+        self.repo.commit('tasks/x.md', 'brief\n', 'brief')
+        self.passed()
+
+    def test_pass_voided_by_src_change(self):
+        write_bin(self.repo, 'check')
+        self.assertEqual(self.run_gate().returncode, 0)
+        old = short(self.repo)
+        self.repo.commit(CODE, 'changed\n', 'fix')
+        self.assertEqual(self.not_passed(), f'not passed: run at {old} does not hold: {CODE}')
+
+    def test_a_change_to_a_gate_command_voids_its_pass(self):
+        write_bin(self.repo, 'check')
+        self.assertEqual(self.run_gate().returncode, 0)
+        write_bin(self.repo, 'check', 'true')
+        self.assertTrue(self.not_passed().endswith('does not hold: omc/bin/check'))
+
+    def test_build_is_a_gate(self):
+        write_bin(self.repo, 'build')
+        self.assertEqual(self.run_gate('build').returncode, 0)
+        self.passed('build')
+        self.not_passed('check')
+
+    def test_passed_and_skip_take_no_args(self):
+        self.assertRefused('gate', 'passed', 'check', 'x')
+        self.assertRefused('gate', 'skip', 'check', 'x')
+
+    # ------------------------------------------------------------------------------------------------ a pass holds
     def test_a_message_only_amend_holds_for_gate_and_review(self):
-        self.run_here()
+        self.pass_here()
         self.ok('reviewed', '--record')
         self.repo.git('commit', '-q', '--amend', '-m', 'described')
         self.passed()
@@ -118,13 +201,13 @@ class DoneTest(unittest.TestCase):
 
     def test_a_squash_holds(self):
         self.repo.commit('src/b.txt', 'b\n', 'second')
-        self.run_here()
+        self.pass_here()
         self.repo.git('reset', '-q', '--soft', 'main')
         self.repo.git('commit', '-q', '-m', 'one commit')
         self.passed()
 
     def test_a_changed_shot_holds_for_a_gate_not_a_review(self):
-        self.run_here()
+        self.pass_here()
         self.ok('reviewed', '--record')
         self.repo.commit(SHOT, 'png\n', 'judged shot')
         self.passed()
@@ -132,7 +215,7 @@ class DoneTest(unittest.TestCase):
         self.assertTrue(line.startswith('not reviewed: ') and line.endswith(f'does not hold: {SHOT}'), line)
 
     def test_a_baseline_advance_holds_for_both(self):
-        self.run_here()
+        self.pass_here()
         self.ok('reviewed', '--record')
         self.repo.commit(BASELINE, '{}\n', 'baseline')
         self.repo.write('tasks/x.md', 'brief\n')
@@ -140,63 +223,49 @@ class DoneTest(unittest.TestCase):
         self.answer(0, 'reviewed')
 
     def test_a_code_change_holds_for_nothing(self):
-        self.run_here(pid=7)
+        self.pass_here()
         self.ok('reviewed', '--record')
         old = short(self.repo)
         self.repo.commit(CODE, 'changed\n', 'fix')
-        self.assertEqual(self.not_passed(), f'not passed: run 7 at {old} does not hold: {CODE}')
+        self.assertEqual(self.not_passed(), f'not passed: run at {old} does not hold: {CODE}')
         self.assertTrue(self.answer(1, 'reviewed').endswith(f'does not hold: {CODE}'))
 
     def test_an_untracked_code_file_holds_for_nothing(self):
-        self.run_here(pid=7)
+        self.pass_here()
         self.ok('reviewed', '--record')
         self.repo.write('src/new.txt', 'new\n')
         self.assertTrue(self.not_passed().endswith('does not hold: src/new.txt'))
         self.assertTrue(self.answer(1, 'reviewed').endswith('does not hold: src/new.txt'))
 
-    # ---------------------------------------------------------------------------------------- a gate run does not
-    def test_a_partial_run_does_not_hold(self):
-        self.run_here(partial=True)
-        self.assertEqual(self.not_passed(), 'not passed: no full passed run started on a clean tree')
-
-    def test_a_run_started_dirty_does_not_hold(self):
-        self.run_here(dirty=True)
-        self.assertEqual(self.not_passed(), 'not passed: no full passed run started on a clean tree')
-
-    def test_a_failed_run_does_not_hold(self):
-        self.run_here(verdict='failed')
-        self.not_passed()
-
-    def test_a_verify_run_does_not_answer_for_check(self):
-        self.run_here(stage='verify')
+    # ------------------------------------------------------------------------------------------- a pass does not
+    def test_a_verify_pass_does_not_answer_for_check(self):
+        self.pass_here(gate='verify')
         self.not_passed('check')
         self.passed('verify')
 
-    def test_a_pruned_run_does_not_hold(self):
-        path = self.run_here()
+    def test_a_removed_pass_does_not_hold(self):
+        path = self.pass_here()
         self.passed()
-        os.remove(path)  # the gate tool pruned it after seven days
-        self.assertEqual(self.not_passed(), 'not passed: no full passed run started on a clean tree')
+        os.remove(path)
+        self.assertEqual(self.not_passed(), 'not passed: no passed run started on a clean tree')
 
     def test_a_commit_git_cannot_find_does_not_hold(self):
-        self.run_here(pid=9, head='deadbeef')
-        self.assertEqual(self.not_passed(), 'not passed: run 9 at deadbeef does not hold: the commit is gone')
-
-    def test_another_worktrees_run_is_not_read(self):
-        self.run_here(worktree_id='ffffffff')
-        self.not_passed()
+        self.pass_here(head='deadbeef')
+        self.assertEqual(self.not_passed(), 'not passed: run at deadbeef does not hold: the commit is gone')
 
     def test_a_file_that_does_not_parse_is_skipped(self):
-        self.run_here(pid=5)
-        broken = os.path.join(self.repo.work, '.cache', 'gates', 'runs', '6.json')
+        self.pass_here()
+        broken = os.path.join(self.repo.work, '.cache', 'omc', 'passes', 'check', 'x.json')
         with open(broken, 'w', encoding='utf-8') as f:
-            f.write('{"stage": "check", ')
-        self.assertTrue(self.passed().startswith('passed: run 5 at '))
+            f.write('{"gate": "check", ')
+        self.assertTrue(self.passed().startswith('passed: run at '))
 
-    def test_the_newest_run_that_holds_answers(self):
-        self.run_here(pid=1, started='2026-11-17T10:00:00')
-        self.run_here(pid=2, started='2026-11-17T11:00:00')
-        self.assertTrue(self.passed().startswith('passed: run 2 at '))
+    def test_the_newest_pass_that_holds_answers(self):
+        old = self.repo.git('rev-parse', 'HEAD').strip()
+        new = self.repo.commit(SHOT, 'png\n', 'shot')
+        self.pass_here(head=old, at='2026-11-17T10:00:00')
+        self.pass_here(head=new, at='2026-11-17T11:00:00')
+        self.assertEqual(self.passed(), f'passed: run at {new[:8]}')
 
     # ------------------------------------------------------------------------------------------------------ a skip
     def test_a_skip_answers_true(self):
@@ -258,7 +327,7 @@ class DoneTest(unittest.TestCase):
     def test_gate_keep_from_config(self):
         self.repo.set_config('screenshots: [docs/screens/shots/**]', 'screenshots: ["shots/**"]')
         self.repo.set_config('plans: docs/superpowers/plans/', 'plans: plans/')
-        self.run_here()
+        self.pass_here()
         self.repo.commit('shots/en/x.png', 'png\n', 'judged shot')
         self.repo.commit('plans/x-plan.md', 'plan\n', 'Plan: x')
         self.repo.write('omc/bin/check.md', 'the gate note\n')
@@ -280,17 +349,19 @@ class CliTest(unittest.TestCase):
 
     def test_the_verbs_through_the_entry(self):
         r = self.repo.omc('gate', 'passed', 'check')
-        self.assertEqual((r.returncode, r.stdout), (1, 'not passed: no full passed run started on a clean tree\n'))
-        write_run(self.repo.work, 3, short(self.repo))
+        self.assertEqual((r.returncode, r.stdout), (1, 'not passed: no passed run started on a clean tree\n'))
+        write_bin(self.repo, 'check', 'echo green')
+        r = self.repo.omc('gate', 'run', 'check')
+        self.assertEqual((r.returncode, r.stdout), (0, 'green\n'), r.stderr)
         r = self.repo.omc('gate', 'passed', 'check')
-        self.assertEqual((r.returncode, r.stdout), (0, f'passed: run 3 at {short(self.repo)}\n'))
+        self.assertEqual((r.returncode, r.stdout), (0, f'passed: run at {short(self.repo)}\n'))
         self.assertEqual(self.repo.omc('reviewed', '--record').returncode, 0)
         self.assertEqual(self.repo.omc('reviewed').returncode, 0)
         self.repo.write(CODE, 'x\n')
         r = self.repo.omc('settled', '--record')
         self.assertEqual((r.returncode, r.stdout), (2, ''))
         self.assertTrue(r.stderr.startswith('error: '), r.stderr)
-        self.assertEqual(self.repo.omc('gate', 'passed', 'build').returncode, 2)
+        self.assertEqual(self.repo.omc('gate', 'passed', 'deploy').returncode, 2)
 
 
 class ComparisonTest(unittest.TestCase):
@@ -321,18 +392,6 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(done.holds(self.repo.work, self.old, done.review_keep(paths)), (False, [SHOT]))
         self.assertEqual(done.holds(self.repo.work, 'deadbeef', done.gate_keep(paths)),
                          (False, ['the commit is gone']))
-
-    @unittest.skip('Task 3')
-    def test_the_worktree_id_is_the_gate_tools(self):
-        sys.path.insert(0, GATES)  # instance.py imports runner
-        try:
-            spec = importlib.util.spec_from_file_location('gates_instance', os.path.join(GATES, 'instance.py'))
-            instance = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(instance)
-        finally:
-            sys.path.remove(GATES)
-        self.assertEqual(done.worktree_id(self.repo.work), instance.worktree_id(self.repo.work))
-        self.assertEqual(done.worktree_id(ROOT), instance.worktree_id(ROOT))
 
 
 if __name__ == '__main__':
