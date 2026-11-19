@@ -40,8 +40,11 @@ V2_FILES = {
 }
 
 COMPACT = 'cd "$CLAUDE_PROJECT_DIR" && just omc enter --resume'
-HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 '
-         '|| true')
+HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" '
+         '"$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 || true')
+# The herdr hook an earlier install wrote, without the pycache prefix
+OLD_HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 '
+             '|| true')
 
 
 class Case(unittest.TestCase):
@@ -182,6 +185,53 @@ class Refusals(Case):
         self.assertEqual(self.read('omc/tools/a.txt'), 'a\n')
         self.assertEqual(self.status(), '')
 
+    def test_claude_skills_as_a_file_refused(self):
+        self.write(self.project, '.claude/skills', 'not a folder\n')
+        self.commit(self.project, 'odd skills')
+        r = self.install()
+        self.assertRefused(r, '.claude/skills')
+        self.assertFalse(os.path.exists(os.path.join(self.project, 'omc')))
+        self.assertEqual(self.status(), '')
+
+    def test_symlinks_on_a_write_path_refused(self):
+        for link in ('omc', 'omc/tools', '.claude', '.claude/skills', '.gitignore', '.cache'):
+            with self.subTest(link=link):
+                self.git(self.project, 'reset', '-q', '--hard', self.git(self.project, 'rev-list', '--max-parents=0',
+                                                                         'HEAD').strip())
+                self.git(self.project, 'clean', '-q', '-fdx')
+                target = os.path.join(self.project, 'elsewhere')
+                os.makedirs(target)
+                self.write(self.project, 'elsewhere/keep', 'x\n')
+                os.makedirs(os.path.dirname(os.path.join(self.project, link)), exist_ok=True)
+                os.symlink('elsewhere' if '/' not in link else '../elsewhere', os.path.join(self.project, link))
+                self.commit(self.project, f'{link} a link')
+                r = self.install()
+                self.assertRefused(r, link, 'symlink')
+                self.assertEqual(os.listdir(target), ['keep'])
+                self.assertFalse(os.path.exists(os.path.join(self.project, 'omc', 'VERSION')))
+                self.assertEqual(self.status(), '')
+
+    def test_a_tree_path_with_a_dot_dot_or_dot_git_component_refused(self):
+        for bad in ('..', '.git', '.GIT'):
+            with self.subTest(bad=bad):
+                r = subprocess.run(('git', 'hash-object', '-w', '--stdin'), cwd=self.v2, env=self.env, input='x\n',
+                                   capture_output=True, text=True)
+                blob = r.stdout.strip()
+                inner = self.mktree(f'100644 blob {blob}\tx\n')
+                bad_tree = self.mktree(f'040000 tree {inner}\t{bad}\n100644 blob {blob}\tomc.just\n')
+                root = self.mktree(f'040000 tree {bad_tree}\tomc\n')
+                sha = self.git(self.v2, 'commit-tree', '-m', 'bad', root).strip()
+                self.git(self.v2, 'update-ref', 'HEAD', sha)
+                r = self.install()
+                self.assertRefused(r, f'omc/{bad}/x')
+                self.assertFalse(os.path.exists(os.path.join(self.project, 'omc')))
+                self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.project), 'x')))
+
+    def mktree(self, text):
+        r = subprocess.run(('git', 'mktree'), cwd=self.v2, env=self.env, input=text, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
     def test_update_refuses_dirty(self):
         self.installed()
         self.write(self.project, 'omc/tools/a.txt', 'uncommitted\n')
@@ -257,6 +307,15 @@ class Fresh(Case):
         commands = [h['command'] for e in settings['hooks']['SessionStart'] for h in e['hooks']]
         self.assertEqual(commands, [COMPACT, HERDR])
 
+    def test_an_earlier_herdr_hook_is_replaced_not_doubled(self):
+        own = {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': OLD_HERDR, 'timeout': 5}]}]}}
+        self.write(self.project, '.claude/settings.json', json.dumps(own))
+        self.commit(self.project, 'an earlier install\'s hook')
+        self.installed()
+        commands = [h['command'] for e in json.loads(self.read('.claude/settings.json'))['hooks']['SessionStart']
+                    for h in e['hooks']]
+        self.assertEqual(commands, [HERDR, COMPACT])
+
     def test_second_install_same_head_is_noop(self):
         self.installed()
         r = self.install()
@@ -271,6 +330,20 @@ class Fresh(Case):
         self.assertEqual(self.install().returncode, 0)
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/bin')))
         self.assertEqual(self.read('omc/VERSION'), sha + '\n')
+
+    def test_fresh_over_an_existing_omc_lists_what_it_replaced(self):
+        self.write(self.project, 'omc/config.yaml', 'base: trunk\n')
+        self.write(self.project, 'omc/tools/a.txt', 'a\n')  # the same as shipped: no line
+        self.write(self.project, 'omc/tools/mine.txt', 'mine\n')  # the project's only: stays, no line
+        self.commit(self.project, 'an omc/ of its own')
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        printed = [line for line in r.stdout.splitlines() if line.startswith('REPLACED ')]
+        self.assertEqual(printed, ['REPLACED omc/config.yaml'])
+        self.assertEqual(self.read('omc/config.yaml'), V2_FILES['omc/config.yaml'])
+        self.assertEqual(self.read('omc/tools/mine.txt'), 'mine\n')
+        self.assertEqual(self.read('.cache/omc/install-report').splitlines(),
+                         ['mode: fresh', 'from: -', f'to: {self.sha1}', f'v2: {self.v2}', 'REPLACED omc/config.yaml'])
 
     def test_committed_content_not_the_working_tree(self):
         self.write(self.v2, 'omc/tools/a.txt', 'dirty in v2\n')
@@ -350,6 +423,9 @@ class Update(Case):
         skills = os.path.join(self.project, '.claude', 'skills')
         self.assertEqual(os.readlink(os.path.join(skills, 'answer-doubt')), '../../omc/skills/answer-doubt')
         self.assertFalse(os.path.lexists(os.path.join(skills, 'explain')))
+        self.assertIn('REMOVED .claude/skills/explain (omc no longer ships it)', r.stdout.splitlines())
+        self.assertIn('REMOVED .claude/skills/explain (omc no longer ships it)',
+                      self.read('.cache/omc/install-report').splitlines())
         self.assertEqual(self.read('omc/VERSION'), sha2 + '\n')
         self.assertEqual(self.read('justfile'), "import 'omc/omc.just'\n")
         commands = [h['command'] for e in json.loads(self.read('.claude/settings.json'))['hooks']['SessionStart']
@@ -438,6 +514,27 @@ class Update(Case):
         self.assertTrue(os.path.isfile(os.path.join(link, 'SKILL.md')))
         self.assertNotIn('KEPT', r.stdout)
 
+    def own_skill(self):
+        """Installed, then a skill of the project's own under omc/skills/, linked as omc links its skills."""
+        self.installed()
+        self.write(self.project, 'omc/skills/mine/SKILL.md', 'mine\n')
+        os.symlink('../../omc/skills/mine', os.path.join(self.project, '.claude/skills/mine'))
+        self.commit(self.project, 'own skill')
+
+    def test_update_keeps_the_projects_own_skill_link(self):
+        self.own_skill()
+        self.v2_commit({'omc/tools/a.txt': 'A\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(os.readlink(os.path.join(self.project, '.claude/skills/mine')), '../../omc/skills/mine')
+        self.assertNotIn('mine', r.stdout)
+
+    def test_rerun_at_the_same_version_keeps_the_projects_own_skill_link(self):
+        self.own_skill()
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.status(), '')
+
     def test_update_leaves_bin(self):
         self.installed()
         self.write(self.project, 'omc/bin/check', 'project check\n')
@@ -480,17 +577,45 @@ class RealV2(Case):
         for name in expected:
             self.assertTrue(os.path.isfile(os.path.join(skills, name, 'SKILL.md')), name)
 
-    def odd_project(self):
-        """A project whose path holds a space, a double quote and a `$`, installed through v2's own `just install`
-        (its justfile's quoting under test too) from a temporary v2 that commits the working tree's tracked omc/, and
-        committed."""
+    def working_v2(self):
+        """A temporary v2 whose one commit holds the real v2's working-tree copy of its tracked omc/, install.py and
+        justfile: the install of what this tree would commit."""
         real = os.path.join(os.path.dirname(self.project), 'real-v2')
         self.git(real, 'init', '-q', real, cwd=os.path.dirname(real))
-        for rel in self.git(REPO, 'ls-files', 'omc', 'install/install.py', 'justfile').splitlines():
+        for rel in self.git(REPO, 'ls-files', '--cached', '--others', '--exclude-standard', 'omc',
+                            'install/install.py', 'justfile').splitlines():
             if os.path.isfile(os.path.join(REPO, rel)):
                 os.makedirs(os.path.dirname(os.path.join(real, rel)), exist_ok=True)
                 shutil.copy2(os.path.join(REPO, rel), os.path.join(real, rel))
         self.commit(real, 'the working tree')
+        return real
+
+    def test_herdr_hook_and_a_tool_run_leave_the_tree_clean(self):
+        real = self.working_v2()
+        r = self.install(script=os.path.join(real, 'install', 'install.py'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.commit(self.project, 'omc installed')
+        hooks = [h['command'] for e in json.loads(self.read('.claude/settings.json'))['hooks']['SessionStart']
+                 for h in e['hooks'] if 'herdr' in h['command']]
+        self.assertEqual(len(hooks), 1, hooks)
+        env = dict(self.env, TERM_PROGRAM='herdr', CLAUDE_PROJECT_DIR=self.project)
+        ran = subprocess.run(('bash', '-c', hooks[0]), cwd=self.project, env=env, capture_output=True, text=True,
+                             input=json.dumps({'cwd': self.project}))
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(self.status(), '')
+        # a tool run by hand, with no pycache prefix, writes omc/tools/__pycache__/, which omc/.gitignore ignores
+        tool = 'import sys; sys.path.insert(0, "omc/tools"); import toolctx'
+        ran = subprocess.run((sys.executable, '-I', '-c', tool),
+                             cwd=self.project, env=self.env, capture_output=True, text=True)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertTrue(os.path.isdir(os.path.join(self.project, 'omc', 'tools', '__pycache__')))
+        self.assertEqual(self.status(), '')
+
+    def odd_project(self):
+        """A project whose path holds a space, a double quote and a `$`, installed through v2's own `just install`
+        (its justfile's quoting under test too) from a temporary v2 that commits the working tree's tracked omc/, and
+        committed."""
+        real = self.working_v2()
         odd = os.path.join(os.path.dirname(self.project), 'pro "ject $x')
         self.git(odd, 'init', '-q', odd, cwd=os.path.dirname(odd))
         self.commit(odd, 'start')

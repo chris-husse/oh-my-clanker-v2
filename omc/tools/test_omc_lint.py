@@ -302,7 +302,7 @@ class LintTest(unittest.TestCase):
             files = [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')
                      for d, _, names in os.walk(os.path.join(root, 'omc')) for f in names]
             links = install.skill_links([p for p in files if install.shipped(p)])
-            install.link_skills(root, links, links, lambda line: None)
+            install.link_skills(root, links, {}, links, lambda line: None)
             install.import_omc_just(root)
             self.assertEqual(lint.lint(root), [])
 

@@ -5,8 +5,12 @@ working tree, never omc/VERSION or omc/bin/).
 - Refused (exit 2, `error: <why>` on stderr, nothing written): the folder is not the top of a git work tree, its tree
   is dirty (untracked files count), v2's HEAD cannot be resolved, a `.claude/skills/<name>` omc links is already the
   project's own (not a link), the project's justfile (or a file it imports) defines a recipe of omc/omc.just, the
-  project's .claude/settings.json is not a JSON object, or (update) omc/VERSION names a commit v2 does not know.
-- Fresh (no omc/VERSION): every shipped file is copied, its executable bit kept.
+  project's .claude/settings.json is not a JSON object, (update) omc/VERSION names a commit v2 does not know, a path
+  the install writes through is a symlink (omc/, a folder above one of its files, .claude, .claude/skills,
+  .gitignore, .cache, .cache/omc), .claude/skills is there but no folder, or a path of v2's tree has an empty, `.`,
+  `..` or `.git` component.
+- Fresh (no omc/VERSION): every shipped file is copied, its executable bit kept; a file the project already had there
+  with other contents is replaced and listed `REPLACED <path>`.
 - Update (omc/VERSION present): per shipped path of the base (the commit in VERSION) or of v2's HEAD, a three-way
   merge of the project's file, the base's and HEAD's (`git merge-file`): a clean merge is written; a conflicted one is
   written with its markers and listed `CONFLICT <path>`; a file deleted on one side and changed on the other is left
@@ -15,13 +19,15 @@ working tree, never omc/VERSION or omc/bin/).
 - Then, either way: omc/VERSION is v2's HEAD; `.claude/skills/<name>` links to ../../omc/pipeline/<name> (brainstorm,
   design, implement, audit), ../../omc/terminals/<name> (check, build, verify) and ../../omc/skills/<name> (each),
   when the project has the skill's SKILL.md; an update links only a skill new since the base, so a skill or link the
-  project deleted stays deleted, listed `KEPT .claude/skills/<name> (deleted here)`; the justfile imports
-  omc/omc.just (created when missing); .claude/settings.json holds omc's two SessionStart hooks (added only when no
-  hook runs the same command); the root .gitignore ignores .cache/ (appended unless git ignores it already). Each is
-  left alone when already so, so a second run is a no-op.
+  project deleted stays deleted, listed `KEPT .claude/skills/<name> (deleted here)`, and removes the link of a skill
+  the base shipped and HEAD does not, when it still points where omc put it, listed `REMOVED .claude/skills/<name>
+  (omc no longer ships it)` (any other link stays); the justfile imports omc/omc.just (created when missing);
+  .claude/settings.json holds omc's two SessionStart hooks (added only when no hook runs the same command; a hook an
+  earlier install wrote takes its new command); the root .gitignore ignores .cache/ (appended unless git ignores it
+  already). Each is left alone when already so, so a second run is a no-op.
 - Last, `.cache/omc/install-report` (overwritten each run) holds `mode: fresh|update`, `from: <base sha or ->`,
-  `to: <v2 sha>`, `v2: <this v2's absolute path>`, one line each, then every `CONFLICT …` and `KEPT …` line printed,
-  as printed: what `/oh-my-clanker` reads, since it cannot see this output.
+  `to: <v2 sha>`, `v2: <this v2's absolute path>`, one line each, then every `CONFLICT`, `KEPT`, `REMOVED` and
+  `REPLACED` line printed, as printed: what `/oh-my-clanker` reads, since it cannot see this output.
 - Then `claude /oh-my-clanker` in the project (replacing this process), unless `--no-launch`.
 Exit 0 when done, 1 when an update left conflicts (VERSION still moves; the skill resolves them), 2 when refused.
 The standard library only."""
@@ -42,15 +48,23 @@ TERMINALS = ('check', 'build', 'verify')
 IMPORT_LINE = "import 'omc/omc.just'"
 JUSTFILES = ('justfile', 'Justfile', '.justfile')
 SETTINGS = os.path.join('.claude', 'settings.json')
-# omc's SessionStart hooks: back into the work after a compaction, and the herdr pane title
+# omc's SessionStart hooks: back into the work after a compaction, and the herdr pane title (its bytecode under the
+# ignored .cache/, so the hook leaves the tree clean)
+HERDR_HOOK = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" '
+              '"$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 || true')
 SESSION_START = [
     {'matcher': 'compact',
      'hooks': [{'type': 'command', 'command': 'cd "$CLAUDE_PROJECT_DIR" && just omc enter --resume'}]},
-    {'hooks': [{'type': 'command',
-                'command': '[ "${TERM_PROGRAM-}" = herdr ] && python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" '
-                           '>/dev/null 2>&1 || true',
-                'timeout': 5}]},
+    {'hooks': [{'type': 'command', 'command': HERDR_HOOK, 'timeout': 5}]},
 ]
+# A hook command an earlier install wrote -> the one that replaces it
+REPLACED_HOOKS = {
+    '[ "${TERM_PROGRAM-}" = herdr ] && python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 || true':
+        HERDR_HOOK,
+}
+# The project's paths the install writes through, besides omc/'s files: none may be a symlink
+WRITE_PATHS = ('omc', '.claude', os.path.join('.claude', 'skills'), '.gitignore', '.cache',
+               os.path.join('.cache', 'omc'))
 # A recipe's name and a justfile's `import`/`import?`, as omc/tools/lint.py reads them
 RECIPE = re.compile(r'^@?([A-Za-z_][\w-]*)(?:[ \t][^:\n]*)?:(?!=)', re.M)
 IMPORT = re.compile(r'''^import\??[ \t]+(['"])(.+?)\1[ \t]*(?:#.*)?$''', re.M)
@@ -82,6 +96,8 @@ def tree(sha):
         mode, kind, oid = meta.split()
         if not shipped(path):
             continue
+        if any(c in ('', '.', '..') or c.lower() == '.git' for c in path.split('/')):
+            raise Refused(f'{path} at v2 {sha[:7]} has a component omc never writes (empty, ".", ".." or ".git")')
         if mode not in ('100644', '100755'):
             raise Refused(f'{path} at v2 {sha[:7]} is not a plain file (mode {mode})')
         files[path] = (mode, oid)
@@ -159,13 +175,19 @@ def read_settings(project):
 
 
 def merged_settings(settings):
-    """[settings] with omc's SessionStart hooks added where no hook runs the same command; None when nothing to add."""
+    """[settings] with a hook an earlier install wrote (`REPLACED_HOOKS`) given its new command, and omc's SessionStart
+    hooks added where no hook runs the same command; None when nothing changes."""
     settings = copy.deepcopy(settings)
     entries = settings.setdefault('hooks', {}).setdefault('SessionStart', [])
-    commands = {h.get('command') for e in entries if isinstance(e, dict) for h in e.get('hooks', [])
-                if isinstance(h, dict)}
+    hooks = [h for e in entries if isinstance(e, dict) for h in e.get('hooks', []) if isinstance(h, dict)]
+    replaced = False
+    for h in hooks:
+        if h.get('command') in REPLACED_HOOKS:
+            h['command'] = REPLACED_HOOKS[h['command']]
+            replaced = True
+    commands = {h.get('command') for h in hooks}
     added = [copy.deepcopy(e) for e in SESSION_START if e['hooks'][0]['command'] not in commands]
-    if not added:
+    if not added and not replaced:
         return None
     entries.extend(added)
     return settings
@@ -181,6 +203,23 @@ def check_project(project):
         raise Refused(f'{project} is not the top of its git work tree ({r.stdout.strip()})')
     if git(project, 'status', '--porcelain', '--untracked-files=all').strip():
         raise Refused(f'{project} is dirty; commit or stash first, so the install is one reviewable diff')
+
+
+def check_write_paths(project, rels):
+    """Refuses when a path the install writes through is a symlink (`WRITE_PATHS` and every existing folder above a
+    file of [rels]), or `.claude/skills` is there but no folder: a write would land outside the project's tree."""
+    folders = set(WRITE_PATHS)
+    for rel in rels:
+        parent = os.path.dirname(rel)
+        while parent:
+            folders.add(parent)
+            parent = os.path.dirname(parent)
+    for rel in sorted(folders):
+        if os.path.islink(os.path.join(project, rel)):
+            raise Refused(f'{rel} in the project is a symlink; the install writes there and never through a symlink')
+    skills = os.path.join(project, '.claude', 'skills')
+    if os.path.lexists(skills) and not os.path.isdir(skills):
+        raise Refused('.claude/skills in the project is no folder; the install links the skills there')
 
 
 def write_file(path, data, mode):
@@ -285,16 +324,18 @@ def ignore_cache(project):
         f.write(text + ('\n' if text and not text.endswith('\n') else '') + '.cache/\n')
 
 
-def link_skills(project, links, new, say):
-    """`.claude/skills/<name>` -> [links]' target for each skill in [new] whose SKILL.md the project has; omc's links
-    to skills it no longer ships removed; a skill of [links] not in [new] whose link or SKILL.md is gone listed KEPT
-    through [say]."""
+def link_skills(project, links, old, new, say):
+    """`.claude/skills/<name>` -> [links]' target for each skill in [new] whose SKILL.md the project has; the link to
+    a skill of [old] (the base's) that [links] no longer has removed when it still points where the base's did,
+    listed REMOVED through [say] (any other link, the project's own, stays); a skill of [links] not in [new] whose
+    link or SKILL.md is gone listed KEPT through [say]."""
     skills_dir = os.path.join(project, '.claude', 'skills')
     os.makedirs(skills_dir, exist_ok=True)
-    for name in sorted(os.listdir(skills_dir)):  # omc's links to skills it no longer ships
+    for name, target in sorted(old.items()):  # omc's links to skills it no longer ships
         link = os.path.join(skills_dir, name)
-        if name not in links and os.path.islink(link) and os.readlink(link).startswith('../../omc/'):
+        if name not in links and os.path.islink(link) and os.readlink(link) == target:
             os.remove(link)
+            say(f'REMOVED .claude/skills/{name} (omc no longer ships it)')
     for name, target in sorted(links.items()):
         link = os.path.join(skills_dir, name)
         there = os.path.isfile(os.path.join(project, 'omc', target[len('../../omc/'):], 'SKILL.md'))
@@ -346,6 +387,7 @@ def install(project):
             raise Refused(f'{VERSION} names {base}, a commit v2 at {V2} does not know')
     T = tree(head)
     B = tree(base) if base else {}
+    check_write_paths(project, set(T) | set(B))
     content = blobs([oid for _, oid in T.values()] + [oid for _, oid in B.values()])
 
     # Every skill of T is linked on a fresh install; an update links only a skill new in T (or moved), so a skill or
@@ -374,14 +416,19 @@ def install(project):
     conflicts = []
     if base is None:
         for rel, (mode, oid) in sorted(T.items()):
-            write_file(os.path.join(project, rel), content[oid], mode)
+            path = os.path.join(project, rel)
+            if os.path.lexists(path):  # an omc/ without VERSION: the project's file is replaced, and listed
+                with open(path, 'rb') as f:
+                    if os.path.islink(path) or f.read() != content[oid]:
+                        say(f'REPLACED {rel}')
+            write_file(path, content[oid], mode)
     elif base != head:
         conflicts = update(project, base, head, B, T, content, say)
     if base != head:
         with open(version_path, 'w', encoding='utf-8') as f:
             f.write(head + '\n')
 
-    link_skills(project, links, new, say)
+    link_skills(project, links, old, new, say)
     import_omc_just(project)
 
     if settings is not None:

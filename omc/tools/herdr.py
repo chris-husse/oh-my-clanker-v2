@@ -1,9 +1,9 @@
 """herdr sidebar cwd reports.
 
 Builds host-less OSC 7 sequences so herdr can show folder/branch in its sidebar. Run as the project's SessionStart
-hook, `python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py"` with the hook's JSON on stdin (omc's
-`omc internal herdr-cwd`): always silent, exit 0, but an extra argument (the usage line, exit 2). Ported from omc
-0.1.54's `src/omc/herdr.py`, its entry rewritten. The standard library only."""
+hook, `python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py"`
+with the hook's JSON on stdin (omc's `omc internal herdr-cwd`): always silent, exit 0, but an extra argument (the
+usage line, exit 2). Ported from omc 0.1.54's `src/omc/herdr.py`, its entry rewritten. The standard library only."""
 from __future__ import annotations
 
 import json
