@@ -1,0 +1,16 @@
+# apuntalo's omc/ pipeline (AGENTS.md › The pipeline): read by `just omc` and `just design`
+base: main
+branch_prefix: feature/
+orchestrator-model: opus          # the session `just design` launches, and every agent not named below
+ask_for_provider_handoff: false   # true: stop before /implement and before /audit
+models:                           # the tiers; the cheap/fast tier is refused
+  max: fable                      # ▣ harden's first pass only (`just omc pass harden`)
+  medium: opus                    # and every later pass of ▣ harden (`harden-repeat`)
+  low: sonnet
+complexity:                       # a plan task's `Complexity:` line → a tier, or the orchestrator
+  simple: low
+  medium: medium
+  high: orchestrator
+gitnexus:
+  origin: https://github.com/chris-husse/GitNexus.git
+  commit: d8683be63a1f061ef88d993d4446a63144405e57
