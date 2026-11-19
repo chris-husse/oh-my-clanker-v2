@@ -14,12 +14,7 @@ final _themeFileRe = RegExp(r'^design/T\d+-[^/]+\.md$');
 /// text (UTF-8, the text after `### `).
 String ruleHash(String headingText) => sha256.convert(utf8.encode(headingText)).toString().substring(0, 4);
 
-/// The hash a feature header carries (docs/LINKS.md › E2E back-links): [ruleHash] of the subtheme heading's text and
-/// its rule rows, one line each, joined by a newline; a subtheme without rows hashes as its heading alone, as a
-/// story's reference does. A row edit makes the feature stale, never the story (the stories hash the heading alone).
-String featureHash(String headingText, List<String> rows) => ruleHash([headingText, ...rows].join('\n'));
-
-/// Every problem of the stories' `**Rules.**` lines (docs/LINKS.md): each reference names a subtheme heading of a
+/// Every problem of the stories' `**Rules.**` lines: each reference names a subtheme heading of a
 /// theme file (`design/T*.md`) and carries the hash of that heading's text.
 List<Problem> checkRuleRefs(Vault v, {String label = 'docs'}) {
   final heads = <String, String>{

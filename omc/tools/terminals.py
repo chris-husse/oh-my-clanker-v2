@@ -20,9 +20,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 
 
 def worker_argv(session_id: str, *, title: str | None = None, release: bool = False) -> list[str]:
-    """The iTerm2 API worker's argv: `omc/tools/iterm2_title.py` under the checkout's `uv` venv, from any directory."""
-    argv = ["env", f"UV_PROJECT_ENVIRONMENT={ROOT}/.cache/venv", "uv", "run", "--frozen", "--project", ROOT,
-            "python", "-I", os.path.join(HERE, "iterm2_title.py"), "--session-id", session_id]
+    """The iTerm2 API worker's argv: `omc/tools/iterm2_title.py` in the uv project omc/, under the checkout's venv,
+    from any directory."""
+    argv = ["env", f"UV_PROJECT_ENVIRONMENT={ROOT}/.cache/venv", "uv", "run", "--frozen", "--project",
+            os.path.join(ROOT, "omc"), "python", "-I", os.path.join(HERE, "iterm2_title.py"), "--session-id", session_id]
     if release:
         return [*argv, "--release"]
     if title is None:

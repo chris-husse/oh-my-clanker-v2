@@ -1,28 +1,11 @@
-// Run from .claude/skills/reconcile-links/tool: `dart run bin/links_check.dart [docs root] [features root]`.
-// Prints every link problem of the files it checks, design/, stories/ and reviews/, every problem of the stories'
-// Rules references and of the E2E back-links (docs/LINKS.md), as PROBLEM: lines, then how many subthemes no feature
-// file names yet, then OK, or exits 1.
+// Run from omc/skills/reconcile-links/tool: `dart run bin/links_check.dart` (`just links-check`).
+// Prints every link problem of the files it checks in the vault (the top folder of omc/config.yaml's
+// paths.decision_log): design/, stories/, reviews/ and the log, and every problem of the stories' Rules references, as
+// PROBLEM: lines, then OK, or exits 1; a repository without the vault's folder is OK.
 import 'dart:io';
 
 import 'package:docs_links/docs_links.dart';
 
-void main(List<String> args) {
-  final root = args.isNotEmpty ? args[0] : '${repoRoot()}/docs';
-  final features = args.length > 1 ? args[1] : '${repoRoot()}/test/e2e/features';
-  final vault = Vault.git(root);
-  final problems = [
-    ...checkVault(vault, git: GitHistory.of(root)),
-    ...checkRuleRefs(vault),
-    ...checkE2e(vault, features),
-  ]..sort();
-  for (final p in problems) {
-    stdout.writeln(p);
-  }
-  stdout.writeln('${subthemesNotDerived(vault, readFeatures(features).derivedSubthemes).length} subthemes not derived yet');
-  if (problems.isNotEmpty) {
-    stdout.writeln('${problems.length} problems');
-    exitCode = 1;
-  } else {
-    stdout.writeln('OK');
-  }
+void main() {
+  exitCode = linksCheck(repoRoot(), stdout);
 }

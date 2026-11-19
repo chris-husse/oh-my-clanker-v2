@@ -115,6 +115,13 @@ class IntegrityTest(unittest.TestCase):
         self.assertEqual(len(out), 1, out)
         self.assertTrue(out[0].startswith('did not run:'), out[0])
 
+    def test_links_check_runs_dart_in_the_shipped_tool(self):
+        done = subprocess.CompletedProcess([], 0, 'OK\n', '')
+        with mock.patch.object(integrity.subprocess, 'run', return_value=done) as run_:
+            self.assertEqual(integrity.links_check('/repo'), [])
+        self.assertEqual(run_.call_args.args[0], ['dart', 'run', 'bin/links_check.dart'])
+        self.assertEqual(run_.call_args.kwargs['cwd'], '/repo/omc/skills/reconcile-links/tool')
+
     def test_a_links_check_that_did_not_run_is_named_once(self):
         self.assertEqual(run('design', parse(1), links=['did not run: exit 255: boom']),
                          ['PROBLEM: links-check: did not run: exit 255: boom'])

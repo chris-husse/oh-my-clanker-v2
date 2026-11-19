@@ -1,6 +1,6 @@
 """`just omc lint`, a step of `just check` (the record's "The tools": lint checks names, not the flow, D9). It reads
 every omc/pipeline/*/SKILL.md and omc/terminals/*/SKILL.md and reports a name that does not exist: a terminal after
-a `▣`, a verb or sub-verb of `just omc`, a recipe of the justfile, a skill, a step id; a pipeline skill without its
+a `▣`, a verb or sub-verb of `just omc`, a recipe of the justfile or of a file it imports, a skill, a step id; a pipeline skill without its
 link in .claude/skills/ (Claude only, D21; D19), and a gate terminal (`config.GATES`) without its own (the record of
 2026-11-18 › "The gates as skills", D6); a terminal that speaks to the owner, runs an orchestrator or holds no
 OUTCOME line (a search for the words, not a reading). Names are read only inside code spans and fenced blocks, but
@@ -27,11 +27,11 @@ JUST = re.compile(r'(?<![\w./-])just(?![\w-])[ \t]+(' + NAME + r')(?:[ \t]+(' + 
 SKILL = re.compile(r'^/(' + NAME + ')')
 ENTRY = re.compile(r'^/(' + NAME + r') ([A-Za-z-]+)\s*$')
 RECIPE = re.compile(r'^@?([A-Za-z_][\w-]*)(?:[ \t][^:\n]*)?:(?!=)', re.M)
+IMPORT = re.compile(r'''^import\??[ \t]+(['"])(.+?)\1[ \t]*(?:#.*)?$''', re.M)
 OWNER = ('ask the owner', 'asks the owner', 'tell the owner', 'tells the owner', 'show the owner', 'shows the owner',
          'askuserquestion')
 # The orchestrators a terminal never runs: the pipeline's and the domain's that talk to the owner or carry decisions
-RUNS = (*config.PIPELINE, 'pose-questions', 'record-decision', 'answer-doubt', 'review-decisions', 'derive-scenarios',
-        'review-screens')
+RUNS = (*config.PIPELINE, 'pose-questions', 'record-decision', 'answer-doubt', 'review-decisions', 'review-screens')
 OUTCOME = 'OUTCOME {"outcome": '
 
 
@@ -99,11 +99,22 @@ def frontmatter(skill):
 
 
 def recipes(root):
-    try:
-        with open(os.path.join(root, 'justfile'), encoding='utf-8') as f:
-            return set(RECIPE.findall(f.read()))
-    except OSError:
-        return set()
+    """The recipes of the root justfile and of every file it imports (`import` or `import?`, a path relative to the
+    importing file), imports of imports too; a file that cannot be read adds none."""
+    found, seen, todo = set(), set(), [os.path.join(root, 'justfile')]
+    while todo:
+        path = todo.pop()
+        if os.path.realpath(path) in seen:
+            continue
+        seen.add(os.path.realpath(path))
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            continue
+        found.update(RECIPE.findall(text))
+        todo.extend(os.path.join(os.path.dirname(path), m.group(2)) for m in IMPORT.finditer(text))
+    return found
 
 
 def skills(root, kind):

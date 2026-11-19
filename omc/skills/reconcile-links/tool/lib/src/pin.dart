@@ -16,13 +16,13 @@ class PinReport {
 
 final _schemeRe = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:');
 
-/// Pins every unpinned link of the reviews (isReviewFile) whose target is gone from the working tree (docs/LINKS.md)
+/// Pins every unpinned link of the review files (isReviewFile, with [log]) whose target is gone from the working tree
 /// to the newest commit on main at which it existed; a link that resolves is left as it is. A link whose target never
 /// existed on main is reported and left. Only the title ` "git:<sha>"` is added, so the link-free text stays as it
 /// was. Writes the changed files.
-PinReport pinLinks(Vault v, GitHistory git, {String label = 'docs'}) {
+PinReport pinLinks(Vault v, GitHistory git, {String label = 'docs', String? log}) {
   final report = PinReport();
-  for (final f in v.markdown.where(isReviewFile)) {
+  for (final f in v.markdown.where((f) => isReviewFile(f, log))) {
     final raw = v.text(f);
     final inserts = <(int, String)>[]; // offset of the closing parenthesis, the title to put before it
     var line = 1, counted = 0; // the line of offset counted; links come in order

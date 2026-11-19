@@ -25,7 +25,7 @@ import decisions  # noqa: E402
 CHECKS = ('decisions check', 'questions', 'record', 'links-check', 'guard', 'pending')
 PHASES = ('design', 'implementation')
 SECTION = 'Decisions and the pages they change'
-LINKS_TOOL = '.claude/skills/reconcile-links/tool'   # repo-relative
+LINKS_TOOL = 'omc/skills/reconcile-links/tool'   # repo-relative
 ROW_RE = re.compile(r'^\s*\|\s*`?decision (\d+)')  # a row whose first cell begins `decision <n>`
 
 
@@ -97,9 +97,9 @@ def links_check(repo):
     """`just links-check`'s command, run in the repository: links_lines of its run, or one `did not run` line when it
     could not start."""
     try:
-        r = subprocess.run(['fvm', 'dart', 'run', 'bin/links_check.dart'], cwd=os.path.join(repo, LINKS_TOOL),
+        r = subprocess.run(['dart', 'run', 'bin/links_check.dart'], cwd=os.path.join(repo, LINKS_TOOL),
                            capture_output=True, text=True)
-    except OSError as e:  # no fvm on the path, the tool's folder missing
+    except OSError as e:  # no dart on the path, the tool's folder missing
         return [f'did not run: {e}']
     return links_lines(r.returncode, r.stdout, r.stderr)
 

@@ -79,7 +79,7 @@ class TerminalTitleTest(unittest.TestCase):
                         "run",
                         "--frozen",
                         "--project",
-                        ROOT,
+                        os.path.join(ROOT, "omc"),
                         "python",
                         "-I",
                         os.path.join(ROOT, "omc", "tools", "iterm2_title.py"),

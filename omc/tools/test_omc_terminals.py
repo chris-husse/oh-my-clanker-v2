@@ -13,6 +13,7 @@ from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I leaves the script's directory off the path
+import terminals  # noqa: E402
 from terminals import detect_terminal, iterm2_session_id  # noqa: E402
 from toolctx import Ctx  # noqa: E402
 
@@ -35,6 +36,14 @@ class TerminalsTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 self.assertIs(detect_terminal(ctx.env).set_title(ctx, "feature/name"), True)
             self.assertEqual(out.getvalue(), "\033]0;feature/name\007")
+
+    def test_worker_argv_project_is_omc(self):
+        """The worker runs in the uv project omc/ of the checkout (its pyproject.toml), the venv the checkout's."""
+        root = os.path.dirname(os.path.dirname(HERE))
+        argv = terminals.worker_argv("S", title="t")
+        self.assertEqual(argv[argv.index("--project") + 1], os.path.join(root, "omc"))
+        self.assertIn(f"UV_PROJECT_ENVIRONMENT={root}/.cache/venv", argv)
+        self.assertEqual(argv[-4:], ["--session-id", "S", "--", "t"])
 
     def test_iterm2_session_id_accepts_bare_and_prefixed_uuid(self):
         uuid = "38B11221-B7E1-4F36-8A3B-50D549172632"

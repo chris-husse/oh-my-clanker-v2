@@ -121,8 +121,9 @@ class Iterm2TitleTest(unittest.TestCase):
         )
 
     def test_worker_argv_forms(self):
-        base = ["env", f"UV_PROJECT_ENVIRONMENT={ROOT}/.cache/venv", "uv", "run", "--frozen", "--project", ROOT,
-                "python", "-I", os.path.join(ROOT, "omc", "tools", "iterm2_title.py"), "--session-id", "abc"]
+        base = ["env", f"UV_PROJECT_ENVIRONMENT={ROOT}/.cache/venv", "uv", "run", "--frozen", "--project",
+                os.path.join(ROOT, "omc"), "python", "-I", os.path.join(ROOT, "omc", "tools", "iterm2_title.py"),
+                "--session-id", "abc"]
         self.assertEqual(worker_argv("abc", title="feature/x"), [*base, "--", "feature/x"])
         self.assertEqual(worker_argv("abc", release=True), [*base, "--release"])
         self.assertEqual(worker_argv("abc", title="-weird"), [*base, "--", "-weird"])

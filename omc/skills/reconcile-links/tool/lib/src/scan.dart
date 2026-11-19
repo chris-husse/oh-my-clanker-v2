@@ -8,7 +8,7 @@ class MdLink {
   final bool image, angle;
   final String? title; // the link title after the destination, without its quotes (`"git:0f1211d1a2b3"`); null when none
 
-  /// The commit a link of the log or the reviews is pinned to (its title `git:<sha>`, docs/LINKS.md); null when none.
+  /// The commit a link of the log or the reviews is pinned to (its title `git:<sha>`); null when none.
   String? get pin => title == null ? null : _pinRe.firstMatch(title!)?[1];
 }
 

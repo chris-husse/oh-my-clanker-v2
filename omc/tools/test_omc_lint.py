@@ -1,7 +1,7 @@
 """Tests of omc/tools/lint.py, `just omc lint` (the record's "The tools": lint checks names, not the flow, D9). Run from
 the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_lint.py
-Each case writes a temporary root: a justfile with `check`, `decisions` and `omc`, `.claude/skills/record-decision`,
+Each case writes a temporary root: a justfile with `check` that imports omc/omc.just with `decisions` and `omc`, `.claude/skills/record-decision`,
 one pipeline skill `design` (steps `fresh` and `done`) and its link, one terminal `rebase`, one gate terminal `check`
 and its link; no git is needed. The last case lints the real tree."""
 import os
@@ -19,20 +19,23 @@ DESIGN = 'omc/pipeline/design/SKILL.md'
 REBASE = 'omc/terminals/rebase/SKILL.md'
 CHECK = 'omc/terminals/check/SKILL.md'
 
-JUSTFILE = '''export UV_PROJECT_ENVIRONMENT := ".cache/venv"
-py := "uv run"
+JUSTFILE = '''# The project's own recipes, and omc's from the file it imports
+import 'omc/omc.just'
 
 # The fast gate
 check *ARGS:
-    python3 -I src/tools/gates/gates.py check "$@"
+    omc/bin/check "$@"
+'''
+
+OMC_JUST = '''omc_py := "uv run"
 
 [positional-arguments]
 decisions *ARGS:
-    python3 -I src/tools/decision-log/decisions.py "$@"
+    {{omc_py}} omc/tools/decisions/decisions.py "$@"
 
 [positional-arguments]
 omc *ARGS:
-    python3 -I omc/tools/omc.py "$@"
+    {{omc_py}} omc/tools/omc.py "$@"
 '''
 
 DESIGN_SKILL = '''---
@@ -81,7 +84,7 @@ Run `just check`; fix what is red and run it again.
 `OUTCOME {"outcome": "passed"}`
 '''
 
-FILES = {'justfile': JUSTFILE, DESIGN: DESIGN_SKILL, REBASE: REBASE_SKILL, CHECK: CHECK_SKILL,
+FILES = {'justfile': JUSTFILE, 'omc/omc.just': OMC_JUST, DESIGN: DESIGN_SKILL, REBASE: REBASE_SKILL, CHECK: CHECK_SKILL,
          '.claude/skills/record-decision/SKILL.md': '---\nname: record-decision\ndescription: Record a ruling.\n---\n'}
 
 
@@ -181,6 +184,21 @@ class LintTest(unittest.TestCase):
         at = self.append(DESIGN, '```sh\njust check\njust frobnicate --now\n```\n')
         self.assertEqual(self.problems(), [(DESIGN, at + 2, 'recipe')])
 
+    def test_lint_reads_imported_recipes(self):
+        """A recipe counts when the root justfile defines it or a file it imports does, `import` or `import?`, each path
+        relative to the importing file, imports of imports too; a missing optional import and a file nobody imports
+        add nothing."""
+        self.write('justfile', JUSTFILE + "import? 'local.just'\n")
+        self.write('omc/omc.just', OMC_JUST + 'import "more/deep.just"\n')
+        self.write('omc/more/deep.just', '@deep:\n    true\n')
+        self.write('stray.just', 'stray:\n    true\n')
+        self.append(DESIGN, '`just decisions check`, `just omc lint` and `just deep`.\n')
+        self.assertEqual(self.problems(), [])
+        at = self.append(DESIGN, '`just stray` and `just local`.\n')
+        self.assertEqual(self.problems(), [(DESIGN, at, 'recipe'), (DESIGN, at, 'recipe')])
+        self.write('local.just', 'local:\n    true\n')
+        self.assertEqual(self.problems(), [(DESIGN, at, 'recipe')])
+
     def test_an_unknown_skill_is_red(self):
         at = self.append(DESIGN, 'Carry it through `/frobnicate` and `/record-decision`.\n')
         self.assertEqual(self.problems(), [(DESIGN, at, 'skill')])
@@ -234,7 +252,7 @@ class LintTest(unittest.TestCase):
         self.assertEqual(self.problems(), [(REBASE, 1, 'frontmatter')])
 
     def test_paths_namespaced_skills_and_prose_are_not_names(self):
-        self.append(DESIGN, 'The marks: ▣ (a terminal) and ✓ (a tool check). Scratch in `/tmp/apuntalo-gates`; '
+        self.append(DESIGN, 'The marks: ▣ (a terminal) and ✓ (a tool check). Scratch in `/tmp/omc-gates`; '
                             'brainstorm with `superpowers:brainstorming` (`/superpowers:brainstorming`); it just '
                             'works. Seeded as `/design .cache/omc/brief.md`.\n')
         self.assertEqual(self.problems(), [])

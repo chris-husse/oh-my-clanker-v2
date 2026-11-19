@@ -53,11 +53,6 @@ void main() {
     expect(_kinds(_vault({'design/T01-tenant.md': edited, 'stories/worker.md': _story('T1.1@$_right')})), isEmpty);
   });
 
-  test('featureHash of no rows is ruleHash of the heading; rows join it line by line', () {
-    expect(featureHash('T1.1 Tenant scope', []), _right);
-    expect(featureHash('T1.1 Tenant scope', ['- [R1.1-1] A.', '  (1.1)']), ruleHash('T1.1 Tenant scope\n- [R1.1-1] A.\n  (1.1)'));
-  });
-
   test('a reference without a hash is form', () {
     expect(_kinds(_vault({'design/T01-tenant.md': _rules, 'stories/worker.md': _story('T1.1')})),
         ['form docs/stories/worker.md:7']);

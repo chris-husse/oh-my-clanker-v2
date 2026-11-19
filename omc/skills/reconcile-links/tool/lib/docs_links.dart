@@ -2,8 +2,9 @@
 library;
 
 export 'src/check.dart';
-export 'src/e2e.dart';
+export 'src/commands.dart';
 export 'src/history.dart';
+export 'src/layout.dart';
 export 'src/pin.dart';
 export 'src/references.dart';
 export 'src/repo.dart';
