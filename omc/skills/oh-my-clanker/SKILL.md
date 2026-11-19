@@ -1,0 +1,251 @@
+---
+name: oh-my-clanker
+description: "Finish an omc install or resolve an omc update in this project, right after `just install <project>` of oh-my-clanker (which launches `claude /oh-my-clanker`): fresh, write the gates in omc/bin/, fill omc/config.yaml, add the pipeline section to AGENTS.md; update, resolve the merge's conflicts and kept files by intent and refresh that section; then verify and offer one commit. /oh-my-clanker <step-id> enters at that step."
+disable-model-invocation: true
+---
+
+# oh-my-clanker
+
+The owner's conversation that finishes what `just install <project>` of oh-my-clanker started. The installer has
+already: copied `omc/` from oh-my-clanker's committed tree (a fresh install) or three-way merged it (an update, the
+base the commit the old `omc/VERSION` named), written `omc/VERSION`, linked the skills into `.claude/skills/`,
+appended `import 'omc/omc.just'` to the justfile, merged omc's SessionStart hooks into `.claude/settings.json` and
+made git ignore `.cache/`. This skill never redoes any of that; `state` only verifies it. What is left is the
+project's definition: its gates (`omc/bin/`), its values in `omc/config.yaml`, the pipeline section of its
+`AGENTS.md`, and on an update the merge's conflicts and kept files.
+
+**Where you are.** There is no run file. Started again, after a compaction or in a fresh session, the skill begins at
+`state`, and every step that is done skips itself on what the repository shows, never on what the session remembers.
+`/oh-my-clanker <step-id>` enters at that step. `state` decides the mode; each mode runs its steps in order:
+
+- **fresh**: `state`, `read`, `gates`, `config`, `agents`, `gitnexus`, `verify`, `commit` (8 steps).
+- **update**: `state`, `conflicts`, `kept`, `gates`, `agents`, `gitnexus`, `verify`, `commit` (8 steps); `gates`
+  only fills a gate the project lacks, and `config` does not run: its values are the project's, and the merge kept
+  them.
+
+**Talking to the owner.** This is their conversation: every question is asked there, one at a time. Every message
+opens with the skill, the mode and the step and its place, `/oh-my-clanker › fresh › gates (step 3 of 8)`. Every
+option shows what it concretely produces (the command a gate would run, the line a file would get), with the
+recommended one named; a long message that asks questions ends with every open question repeated as a numbered list,
+one line each with the recommended default.
+
+**Shell.** Variables do not survive between commands: begin every command with
+`ROOT=$(git rev-parse --show-toplevel)` and run it in a subshell, `(cd "$ROOT" && …)`; a value a command printed is
+written out in the next one.
+
+**The installer's output.** On an update `just install` printed one line per file it could not settle: `CONFLICT
+<path>` (written with diff3 markers, its three sides labelled `project`, `omc <base7>` and `omc <new7>`), `CONFLICT
+<path> (cannot be merged; the project's copy is left)` (a binary file) and `KEPT <path> (<why>)` (a file deleted on
+one side and changed on the other, left as the project has it, or a skill link the project deleted). This session
+does not see that output. When the owner's first message or the conversation holds it, use its lines; otherwise
+`conflicts` and `kept` find them as they say.
+
+## `state` — tell a fresh install from an update, and verify the installer's work.
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && cat omc/VERSION; git show HEAD:omc/VERSION 2>/dev/null || echo 'no committed omc/VERSION'; git status --short)
+```
+
+- No `omc/VERSION` at all: the installer did not run here. Tell the owner to run `just install <this-folder>` from
+  their oh-my-clanker checkout, and stop.
+- **fresh** when HEAD holds no `omc/VERSION`; **update** when it does (the base is HEAD's `omc/VERSION`, the new
+  commit the working tree's; the same sha in both is an update already committed, whose steps all skip).
+
+Then verify, without redoing: `.claude/skills/` holds the links to `omc/pipeline/*`, `omc/terminals/*` and
+`omc/skills/*` (`ls -l .claude/skills`), except a skill an update reported `KEPT .claude/skills/<name> (deleted
+here)`; the justfile has the line `import 'omc/omc.just'`; `.claude/settings.json` holds the SessionStart hooks that
+run `just omc enter --resume` and `omc/tools/herdr.py`; `git check-ignore -q .cache/x` exits 0. A missing piece is
+told to the owner as the installer's failure, with the fix `just install <this-folder>` run again from oh-my-clanker
+(it is a no-op for what is done); this skill writes none of them. Then on to `read` (fresh) or to `conflicts`
+(update).
+
+## `read` — read the repository.
+
+Skip when both steps it serves are done: `gates` and `config` (their skip conditions below hold). It writes
+nothing, so a skipped `read` is read again when a later step needs what it found.
+
+Read what the repository already runs, never guessing: its languages and package managers (the manifests and lock
+files), the build, test and lint commands of its justfile (other than omc's import), Makefile, package scripts,
+`pyproject.toml`/`tox.ini`, CI workflows (`.github/workflows/`, `.gitlab-ci.yml`, others) and `scripts/`/`bin/`
+folders; end-to-end tests and their runner when there are some; committed screenshots or golden files; its documents
+(`docs/`, ADRs, specs, plans, a design folder) and its branch names (`git branch -a`). Show the owner, in one message,
+what was found: per gate, the commands that would go into it; then on to `gates`.
+
+## `gates` — write the project's gates in `omc/bin/`.
+
+Skip when `omc/bin/check`, `omc/bin/build` and `omc/bin/verify` all exist and are executable (`test -x`).
+
+Write each missing one (on an update, only those) as an executable shell script that wraps what the repository
+already runs, nothing more:
+
+```bash
+#!/usr/bin/env bash
+# The fast gate: lint and unit tests (what CI's lint and test jobs run). Pass or fail is the exit code.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+<the repository's commands, one per line>
+```
+
+- `check`: the fast checks, lint and unit tests; it runs constantly, so nothing slow.
+- `build`: the build without tests.
+- `verify`: everything slow: the full tests, end-to-end tests when there are some.
+
+A gate's script passes its arguments on (`"$@"`) when the command it wraps runs a part of itself from them (a test
+path, a filter): `just omc gate run <gate> <ARGS…>` is then a partial run. A script never calls
+`just omc gate run` or the skills `/check`, `/build`, `/verify`: they run it. Where the repository runs nothing for a
+gate, ask the owner, one gate at a time, each option the exact lines it would write (the commands a near equivalent
+runs, `exit 0` with a comment that the project has nothing for it, or the command they type), the recommended one
+named. `chmod +x omc/bin/<gate>`. `omc/bin/<gate>.md` beside a gate only when the repository shows, or the owner
+names, a known flaky step or a special red worth noting (what it looks like, what to do); none otherwise. Then on to
+`config` (fresh) or `agents` (update).
+
+## `config` — fill `omc/config.yaml` with the project's values.
+
+Skip when HEAD holds `omc/config.yaml` (its values are the project's already), or `AGENTS.md` holds the line
+`<!-- omc:begin -->` (`agents`, the step after this one, has run).
+
+Only these keys change; every other key and comment stays as shipped:
+
+- `base`: the default branch, `git symbolic-ref --short refs/remotes/origin/HEAD` without its `origin/`; without an
+  origin's HEAD, ask the owner (the branches `git branch` lists as the options).
+- `branch_prefix`: `feature/` unless the repository's branches show another convention (`feat/`, `<user>/`), which is
+  then put to the owner as the recommended option.
+- `paths.protected`: ask the owner whether some documents must change only through recorded decisions (their design,
+  their specification). The options: none (the default: the decision process stays dormant), or the globs of the
+  documents they name, each glob shown with the files it matches now.
+- `paths.screenshots` and `paths.baselines`: the globs of the committed screenshots and golden files `read` found;
+  empty when there are none.
+- `paths.themes`: empty, unless the owner uses theme files with rule ids (ask only when `read` found such files).
+- `paths.briefs`, `paths.specs`, `paths.plans`, `paths.decision_log`, `paths.questions`: as shipped, unless the
+  repository already keeps briefs, specs, plans or decision records in another folder; then ask, the shipped path and
+  theirs as the options.
+
+Show the owner the diff of `omc/config.yaml` (`git diff -- omc/config.yaml`); then on to `agents`.
+
+## `agents` — write or refresh the pipeline section of `AGENTS.md`.
+
+The section is `omc/skills/oh-my-clanker/agents-section.md`, whole, from its `<!-- omc:begin -->` line to its
+`<!-- omc:end -->` line.
+
+Skip when `AGENTS.md` holds the markers and the text between them, the markers included, is the file's exactly.
+
+- **Fresh, no markers yet.** Append the section to `AGENTS.md`, after a blank line (created when missing, with a first
+  line `# <the project's name>: project rules`). Then the import: when `CLAUDE.md` is missing and nothing else imports
+  `AGENTS.md`, write `CLAUDE.md` holding the line `@AGENTS.md`. When `CLAUDE.md` exists without `@AGENTS.md`, ask
+  the owner: add the line `@AGENTS.md` to the top of `CLAUDE.md` (recommended: Claude Code then reads the section), or
+  leave `CLAUDE.md` as it is. A section of `AGENTS.md` the project already has on the same subject (its own pipeline,
+  its own gates) is shown to the owner with what the two say differently, and they say which stays; the section is
+  never merged into it silently.
+- **Update, markers present.** The section was written from the previous `agents-section.md`, which HEAD holds:
+  `git show HEAD:omc/skills/oh-my-clanker/agents-section.md`. The text between the markers equal to that: replace it
+  with the new file's. Different (the project edited inside the markers): merge by intent, as `conflicts` does, the
+  base HEAD's file, one side the project's section and the other the new file; keep the project's edits and port
+  omc's changes; two intents that exclude each other are asked, one at a time.
+- **Update, no markers** (the project removed the section): ask the owner: put the new section back (recommended
+  when they did not mean to drop it), or leave `AGENTS.md` without it.
+
+Then on to `gitnexus`.
+
+## `gitnexus` — install GitNexus at the pin of `omc/config.yaml`.
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc gitnexus install)
+```
+
+GitNexus is always on; the command is a no-op when it is installed at the pin. A failure (`[failed] <why>`) is
+reported to the owner with its line, and the skill goes on: it never stops the install. Then on to `verify`.
+
+## `conflicts` — resolve each conflicted file by intent.
+
+Skip when no file holds a conflict: the installer's `CONFLICT` lines, or, without them,
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && grep -rlE '^<<<<<<< project' -- omc/)
+```
+
+prints nothing, and no binary file was reported (a binary conflict has no markers: without the installer's output it
+is found as `kept` finds its files, below).
+
+For each conflicted file, each diff3 block in it: read the three sides, `project` (ours), `omc <base7>` (the
+base) and `omc <new7>` (omc's new text), and what each changed against the base. Keep the project's change and port
+omc's into it: the result does what both changes meant. Never drop a side silently. When the two intents exclude
+each other (no text keeps both), ask the owner, one block at a time: the block, each side's intent, the text each
+choice would leave, the one recommended. In `omc/config.yaml` a value is the project's: a block whose sides differ
+only in a value keeps the project's, a key new in omc is taken. Remove every marker; then the file must hold none
+(`grep -nE '^(<<<<<<<|\|\|\|\|\|\|\||=======|>>>>>>>)( |$)' <path>` prints nothing). A binary file in conflict: ask
+the owner, keep the project's copy (the default) or take omc's (`git -C <v2> show <new>:<path> > <path>`, `<v2>` as
+`kept` asks for it). Then on to `kept`.
+
+## `kept` — settle each file the merge kept as the project has it.
+
+Skip when there is none: the installer's `KEPT` lines, or, without them, the computation below finds none.
+
+Without the installer's output, ask the owner once: paste the `KEPT` and `CONFLICT` lines `just install` printed
+above this session (the default), or give the path of their oh-my-clanker checkout, from which the base (`<base>`,
+HEAD's `omc/VERSION`) and the new commit (`<new>`, the working tree's) are read:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git -C <v2> diff --name-status <base> <new> -- omc/)
+```
+
+For each path it lists, omc/VERSION and omc/bin/ aside: deleted in `<new>` while the project's file differs from
+`git -C <v2> show <base>:<path>` is `KEPT <path> (changed here, deleted in omc)`; changed in `<new>` while the
+project has no such file but `<base>` had it is `KEPT <path> (deleted here, changed in omc)`; changed in `<new>`,
+binary, and the project's copy differs from both `<base>`'s and `<new>`'s is a binary conflict (`conflicts`).
+
+For each kept file, one at a time, ask the owner, showing what omc changed (`git -C <v2> diff <base> <new> -- <path>`
+when the checkout is known, else the reason the line gives):
+
+- `(changed here, deleted in omc)`: keep the project's file (the default when the project still uses it), or delete
+  it as omc did.
+- `(deleted here, changed in omc)`: keep it deleted (the default), or take omc's version
+  (`git -C <v2> show <new>:<path> > <path>`, its mode as `<new>` has it).
+- `.claude/skills/<name> (deleted here)`: keep the skill unlinked (the default), or link it again
+  (`ln -s ../../omc/<pipeline|terminals|skills>/<name> .claude/skills/<name>`).
+
+Then on to `gates`.
+
+## `verify` — run the checks the install must pass.
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc lint; just decisions check; just design-integrity-check; just links-check)
+```
+
+then the fast gate, in the background (Bash's `run_in_background`) and polled
+(`(cd "$ROOT" && sleep 5 && tail -n 40 .cache/omc/gates/check.log)`) until it ends:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc gate run check)
+```
+
+A red of this skill's own doing is fixed here and its check run again: a skill name, step or recipe `just omc lint`
+reports in a file this skill wrote or merged, a marker left, a malformed `omc/config.yaml`, a gate script that does
+not run (not executable, a wrong path, a command the repository does not have). A red of the project's own (its
+tests or lint failing on code this skill did not touch, a tool missing on this machine, `dart` for
+`just links-check`) is not fixed: it is reported to the owner, with the step and the lines. Then on to `commit`.
+
+## `commit` — show the install's diff and offer one commit.
+
+Skip when `git status --porcelain` prints nothing (committed already).
+
+```bash
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git status --short --untracked-files=all; git diff --stat)
+```
+
+Show the owner both, with the reds `verify` left, and offer one commit, its subject `omc: install <new7>` (fresh) or
+`omc: update to <new7>` (update), `<new7>` the first seven characters of `omc/VERSION`. Commit only on their word:
+the paths staged by name, `git add -- <path>…` (the paths `git status` listed: `omc/`, `.claude/skills/…`,
+`.claude/settings.json`, the justfile, `.gitignore`, `AGENTS.md`, `CLAUDE.md`), never `git add -A` or `git add .`; the
+message ends with a blank line and `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A path the install did
+not touch (the owner's own change) is not staged; it is named to them. Never a push. The last message: the commit (or
+that nothing was committed), the reds left, and that `just design <brief-or-text>` starts the first piece of work.
+
+## Never
+
+- Never redo the installer's work (the copy, the merge, `omc/VERSION`, the links, the justfile import, the settings,
+  `.gitignore`): `state` verifies it, and a missing piece is the installer's to write.
+- Never drop a side of a conflict, or a kept file, silently: the owner decides what is not merged by intent.
+- Never overwrite a value of `omc/config.yaml` or a file of `omc/bin/` the project already has.
+- Never edit outside the project; never push; never commit without the owner's word.
+- Never more than one question at a time.
+- Never `git add -A`, `git add .` or `git add -f`.
