@@ -3,6 +3,10 @@ whose last line is `OMC_HOLD <dir>` is a run held on purpose, never stuck, never
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_verify_skill.py"""
 import os
 import re
+import shlex
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,7 +51,14 @@ class VerifySkillTest(unittest.TestCase):
         self.assertIn('taken from `<root>`', text)
         self.assertIn('realpath -e --', text)
         self.assertIn('test -d', text)
-        self.assertIn('"$(realpath -e -- <root>/target)/"*', text)
+        self.assertIn('test -n "$t"', text)
+
+    def test_held_dir_text_is_vetted_and_the_tool_named(self):
+        text = flat(skill_text())
+        self.assertIn('a quote, a backtick, a `$`, a backslash or a newline is `needs_user` at once, before it is put', text)
+        self.assertIn("dir='<dir>'", text)
+        self.assertIn('GNU `realpath -e` (`grealpath` from coreutils on macOS)', text)
+        self.assertIn('which fails closed', text)
 
     def test_held_rule_needs_a_live_run(self):
         text = flat(skill_text())
@@ -64,6 +75,78 @@ class VerifySkillTest(unittest.TestCase):
 
     def test_a_held_run_keeps_one_verify_slot(self):
         self.assertIn('keeps its `verify` slot', flat(skill_text()))
+
+
+def held_snippet():
+    """The bash one-liner of the held-run check: the first fenced bash block holding `realpath -e`."""
+    for block in re.findall(r'```bash\n(.*?)```', skill_text(), re.S):
+        if 'realpath -e' in block:
+            return block.strip()
+    raise AssertionError('no held-run snippet in the skill')
+
+
+@unittest.skipUnless(
+    shutil.which('realpath') and subprocess.run(['realpath', '-e', '--', '/'], capture_output=True).returncode == 0,
+    'needs GNU realpath -e')
+class HeldSnippetTest(unittest.TestCase):
+    """The snippet extracted from the skill, run in a scratch root, for what it prints as `<dir>` varies."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+
+    def mkdir(self, rel):
+        os.makedirs(os.path.join(self.root, rel), exist_ok=True)
+        return os.path.join(self.root, rel)
+
+    def run_snippet(self, d):
+        cmd = held_snippet().replace('<root>', shlex.quote(self.root)).replace('<dir>', d)
+        r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True)
+        return r.stdout.strip()
+
+    def test_a_directory_under_target_is_held(self):
+        self.mkdir('target/a')
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target', 'a')), 'held')
+
+    def test_a_relative_dir_is_taken_from_the_root(self):
+        self.mkdir('target/a')
+        self.assertEqual(self.run_snippet('target/a'), 'held')
+
+    def test_a_path_with_a_space_is_held(self):
+        self.mkdir('target/a b')
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target', 'a b')), 'held')
+
+    def test_no_target_directory_holds_nothing(self):
+        self.assertEqual(self.run_snippet('/etc'), '')
+        self.assertEqual(self.run_snippet('/'), '')
+
+    def test_a_directory_outside_target_is_not_held(self):
+        self.mkdir('target')
+        self.assertEqual(self.run_snippet('/etc'), '')
+
+    def test_dotdot_out_of_target_is_not_held(self):
+        self.mkdir('target/a')
+        self.mkdir('x')
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target', '..', 'x')), '')
+        self.assertEqual(self.run_snippet('target/a/../../x'), '')
+
+    def test_a_symlink_out_of_target_is_not_held(self):
+        self.mkdir('target')
+        outside = self.mkdir('outside')
+        os.symlink(outside, os.path.join(self.root, 'target', 'link'))
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target', 'link')), '')
+
+    def test_a_sibling_with_the_same_prefix_is_not_held(self):
+        self.mkdir('target')
+        self.mkdir('target-evil/x')
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target-evil', 'x')), '')
+
+    def test_target_itself_and_a_missing_dir_are_not_held(self):
+        self.mkdir('target')
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target')), '')
+        self.assertEqual(self.run_snippet(os.path.join(self.root, 'target', 'missing')), '')
+        self.assertEqual(self.run_snippet(''), '')
 
 
 if __name__ == '__main__':

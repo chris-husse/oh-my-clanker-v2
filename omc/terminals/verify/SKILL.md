@@ -108,16 +108,21 @@ after the passing run (below). When both lists are empty, every step about them 
    keeps a failed run alive for a live investigation, and prints the line again every 30 seconds). The rule applies
    only while `kill -0 <pid>` succeeds and no exit file exists; otherwise step 6 applies (step 5, when the exit file
    is there) and the stale marker is not followed. `<dir>` is everything after `OMC_HOLD ` to the end of the
-   line (it may hold spaces); a relative one is taken from `<root>`. It counts only when `test -d <dir>` succeeds and
-   the resolved path lies under the target directory, checked on resolved paths, never on the text (`..` and symlinks
-   pass a text prefix):
+   line (it may hold spaces); a relative one is taken from `<root>`. `<dir>` is log text, which a test can write: a
+   `<dir>` containing a quote, a backtick, a `$`, a backslash or a newline is `needs_user` at once, before it is put
+   into any command. Otherwise it counts only when its resolved path is a directory under the resolved
+   `<root>/target`, checked on resolved paths, never on the text (`..` and symlinks pass a text prefix), with `<dir>`
+   passed through a variable assigned in single quotes:
 
    ```bash
-   (cd <root> && test -d "<dir>" && case "$(realpath -e -- "<dir>")" in "$(realpath -e -- <root>/target)/"*) echo held;; esac)
+   (cd <root> && dir='<dir>' && t=$(realpath -e -- target) && test -n "$t" && d=$(realpath -e -- "$dir") && test -d "$d" && case "$d" in "$t"/?*) echo held;; esac)
    ```
 
-   It prints `held` only for a directory under `<root>/target/`. Anything else (a `<dir>` outside it, one that does not
-   exist, an empty one) is never acted on: `needs_user`, naming the line and the pid, and the run is left going.
+   It prints `held` only for a directory under `<root>/target/`; a missing `target`, a missing `<dir>`, a `<dir>`
+   outside it or `target` itself print nothing. It needs GNU `realpath -e` (`grealpath` from coreutils on macOS); a
+   system without it prints nothing too, which fails closed: never a skipped check. No `held` (a `<dir>` outside the
+   target, one that does not exist, an empty one, one with a character above) is never acted on: `needs_user`, naming
+   the line and the pid, and the run is left going.
 
    A run held on a marker that is last and still repeating (the log grew within the last two minutes) is not stuck and
    is never killed: the stuck-detection is suspended while that holds. A marker that stopped repeating while the pid
