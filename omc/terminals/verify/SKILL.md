@@ -105,15 +105,30 @@ after the passing run (below). When both lists are empty, every step about them 
    step in the report, fix it, commit the fix, and start again from step 1.
 
    **A held run.** A log whose last line is `OMC_HOLD <dir>` is a run held on purpose by the project's command (it
-   keeps a failed run alive for a live investigation, and prints the line again every 30 seconds): not stuck, never
-   killed, and the stuck-detection is suspended while that line is last. It holds only when `<dir>` is an existing
-   directory under `<root>/target/`; a `<dir>` outside it, or one that does not exist, is never acted on:
-   `needs_user`, naming the line. This terminal reads `omc/bin/verify.hold.md`, the project's briefing, and follows it:
-   it investigates and releases the run itself with the project's own commands (the release ends only the held harness,
-   which the project defines; it is not a stop of a run this terminal did not start). With the marker but no such
-   file, it ends `needs_user` naming the missing `omc/bin/verify.hold.md`, and the run is left going. After the
-   release the gate run ends red on its own: go on with step 5, from the exit file and the log, and never end a turn
-   with a run still held.
+   keeps a failed run alive for a live investigation, and prints the line again every 30 seconds). The rule applies
+   only while `kill -0 <pid>` succeeds and no exit file exists; otherwise step 6 applies (step 5, when the exit file
+   is there) and the stale marker is not followed. `<dir>` is everything after `OMC_HOLD ` to the end of the
+   line (it may hold spaces); a relative one is taken from `<root>`. It counts only when `test -d <dir>` succeeds and
+   the resolved path lies under the target directory, checked on resolved paths, never on the text (`..` and symlinks
+   pass a text prefix):
+
+   ```bash
+   (cd <root> && test -d "<dir>" && case "$(realpath -e -- "<dir>")" in "$(realpath -e -- <root>/target)/"*) echo held;; esac)
+   ```
+
+   It prints `held` only for a directory under `<root>/target/`. Anything else (a `<dir>` outside it, one that does not
+   exist, an empty one) is never acted on: `needs_user`, naming the line and the pid, and the run is left going.
+
+   A run held on a marker that is last and still repeating (the log grew within the last two minutes) is not stuck and
+   is never killed: the stuck-detection is suspended while that holds. A marker that stopped repeating while the pid
+   lives falls back to the ordinary rule, minus the kill: `needs_user`, naming the pid and the last line.
+
+   This terminal reads `omc/bin/verify.hold.md`, the project's briefing, and follows it: it investigates and releases
+   the run itself with the project's own commands (the release ends only the held harness, which the project defines;
+   it is not a stop of a run this terminal did not start). With the marker but no such file, it ends `needs_user`
+   naming the missing `omc/bin/verify.hold.md` and the pid, so that its owner can release the run, and the run is left
+   going. After the release the gate run ends red on its own: go on with step 5, from the exit file and the log; once
+   the project's release has run, never end a turn with the run still held.
 4. **Fix while it runs.** Analyze each failure as it appears in the log and fix it while the run goes on; do not wait
    for the end. Run nothing else meanwhile.
 5. **Done.** When the exit file holds the code, read it and the log, then run
