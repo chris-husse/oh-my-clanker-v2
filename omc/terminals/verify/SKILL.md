@@ -19,6 +19,9 @@ worktree; without it, `git rev-parse --show-toplevel` of the current directory. 
 how its fixes and the baselines' advances are committed; without it, `new`. The audit passes `commits: amend`, on its
 squashed branch: everything goes into the branch's one commit. `commits: new`, for a `/verify` by hand on a branch not
 yet squashed: each fix its own commit, the baselines' advances one commit of their own, nothing amended.
+`args: <ARGS>`: the arguments of the project's gate command, passed verbatim, for a part of the gate (the failed suites
+only, say); without it, none. The first run is then `just omc gate run verify <ARGS>`, a partial run: it never records
+a pass and never gives the verdict, and the terminal still ends with a fresh full run for the verdict.
 
 **A gate terminal's rules** (`check`, `build` and `verify` each say them):
 
@@ -40,7 +43,8 @@ yet squashed: each fix its own commit, the baselines' advances one commit of the
 - **One build, test or render at a time in this worktree**: nothing else of its own runs beside `verify`; one run per
   worktree, so a rerun waits until the run before it has ended; runs in other checkouts take the gate's machine-wide
   slots (`concurrency` of `omc/config.yaml`; absent: one), and a run waits for one; beyond that slot, never wait for
-  another worktree's or session's run (their load is reported, not waited out).
+  another worktree's or session's run (their load is reported, not waited out). A run held on purpose (step 3) keeps
+  its `verify` slot until it ends.
 
 **Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`.
 
@@ -50,10 +54,11 @@ The project's own command, `omc/bin/verify`: what it runs is the project's (ofte
 then the slow ones), and this skill does not list it. `just omc gate run verify` runs it at the root, its output
 streamed and teed to `.cache/omc/gates/verify.log` (truncated at each run), and exits with its exit code. A run with
 arguments (`just omc gate run verify <ARGS…>`, when the project's command takes some to run a part of it) is a partial
-run: it never records a pass and never gives the verdict. After each full run this terminal runs
-`just design-integrity-check --defer-questions` itself, in the foreground (no build, no test): the open questions and
-the `disagreed` entries wait for the audit's push, since the owner rules them after their screenshot review, which
-follows `verify`; in a project without protected documents or a decision log it finds nothing and passes.
+run: it never records a pass and never gives the verdict (`args: <ARGS>`, above, is the first run's). After each full
+run this terminal runs `just design-integrity-check --defer-questions` itself, in the foreground (no build, no test):
+the open questions and the `disagreed` entries wait for the audit's push, since the owner rules them after their
+screenshot review, which follows `verify`; in a project without protected documents or a decision log it finds nothing
+and passes.
 
 The gate may write files: the screenshots it regenerates (`paths.screenshots` of `omc/config.yaml`) and the baselines
 it advances (`paths.baselines`), each a list of globs. They are left as uncommitted changes by the run and handled
@@ -61,9 +66,9 @@ after the passing run (below). When both lists are empty, every step about them 
 
 ## The loop
 
-1. **Clean.** Before every full run, the previous run's screenshots and baselines go back to `HEAD`, which holds every
-   fix and advance this terminal committed, new or amended (the run writes every one of them again, so this hides
-   nothing), and the tree must then be clean. With `<specs>` one pathspec `':(glob)<glob>'` per glob of
+1. **Clean.** Before the first run (a partial run of `args: <ARGS>` too) and every full run, the previous run's
+   screenshots and baselines go back to `HEAD`, which holds every fix and advance this terminal committed, new or
+   amended (the run writes every one of them again, so this hides nothing), and the tree must then be clean. With `<specs>` one pathspec `':(glob)<glob>'` per glob of
    `paths.screenshots` and `paths.baselines` (both empty: only `git status --porcelain`):
 
    ```bash
@@ -71,7 +76,8 @@ after the passing run (below). When both lists are empty, every step about them 
    ```
 
    The last command prints nothing, or the rule above applies.
-2. **Start.** The run, detached:
+2. **Start.** The run, detached; with `args: <ARGS>` the first run is `nohup just omc gate run verify <ARGS>`
+   (the arguments verbatim), every later run is this one:
 
    ```bash
    (cd <root> && rm -f .cache/omc/gates/verify.exit && nohup just omc gate run verify >/dev/null 2>&1 & echo $!)
@@ -97,16 +103,29 @@ after the passing run (below). When both lists are empty, every step about them 
    and the check is this terminal's: the log has not grown for a minute while the run still goes (and is not waiting
    for a slot): it is likely stuck. Read the end of the log; when it is stuck, stop the run (`kill <pid>`), name the
    step in the report, fix it, commit the fix, and start again from step 1.
+
+   **A held run.** A log whose last line is `OMC_HOLD <dir>` is a run held on purpose by the project's command (it
+   keeps a failed run alive for a live investigation, and prints the line again every 30 seconds): not stuck, never
+   killed, and the stuck-detection is suspended while that line is last. It holds only when `<dir>` is an existing
+   directory under `<root>/target/`; a `<dir>` outside it, or one that does not exist, is never acted on:
+   `needs_user`, naming the line. This terminal reads `omc/bin/verify.hold.md`, the project's briefing, and follows it:
+   it investigates and releases the run itself with the project's own commands (the release ends only the held harness,
+   which the project defines; it is not a stop of a run this terminal did not start). With the marker but no such
+   file, it ends `needs_user` naming the missing `omc/bin/verify.hold.md`, and the run is left going. After the
+   release the gate run ends red on its own: go on with step 5, from the exit file and the log, and never end a turn
+   with a run still held.
 4. **Fix while it runs.** Analyze each failure as it appears in the log and fix it while the run goes on; do not wait
    for the end. Run nothing else meanwhile.
 5. **Done.** When the exit file holds the code, read it and the log, then run
    `just design-integrity-check --defer-questions`. Exit 0
    of a full run started on a clean tree, no `PROBLEM` line, and then `just omc gate passed verify` exits 0: on to
    "After the passing run". Otherwise rerun what each fixed failure fixed (a single test in the foreground, or a
-   partial run, `just omc gate run verify <ARGS…>`, started detached and polled the same way), one after another,
+   partial run, `just omc gate run verify <ARGS…>`, started detached and polled the same way; a project that documents
+   a failed-only argument in `omc/bin/verify.md` uses it here, for each fixed failure's rerun), one after another,
    fixing again what is still red without another rerun; a partial run truncates the log, so read the full run's log
    before it. Then commit the fixes, green or not, and a fresh full run from step 1 is the next attempt, where a
-   failure still red counts; a partial run never gives the verdict.
+   failure still red counts; a partial run never gives the verdict, the first run of `args: <ARGS>` included: when it
+   ends green, a fresh full run from step 1 is next all the same.
 6. **Died.** The run's pid is gone (`kill -0 <pid>` fails) and no exit file was written (killed from outside, or
    crashed): read the end of the log, then
    start again from step 1; the dead run counts as an attempt.
@@ -177,6 +196,6 @@ the failing tests of the last attempt; `problems` holds the `PROBLEM` lines of e
 - Never start an agent or a skill that starts one or that talks to the owner: the report and its `OUTCOME` line are
   the whole answer.
 - Never run the gate inside a tool call (it starts detached), never a run of this run's beside another, never stop a
-  run this terminal did not start.
+  run this terminal did not start, never kill a held run (`OMC_HOLD`).
 - Never take a partial run or a run started on a dirty tree for the verdict.
 - Never `git add -A`, `git add .` or `git add -f`.

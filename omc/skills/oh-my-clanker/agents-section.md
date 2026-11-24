@@ -41,8 +41,10 @@ or in a fresh session.
 build, no tests), `verify` (everything slow: the full tests, end-to-end tests when there are some; inside a run only
 `/audit`'s `verify` runs it; by hand, whenever the owner asks). Pass or fail is the exit code. Each runs through
 `just omc gate run <gate>`, with its fix loop as the skill `/check`, `/build`, `/verify`; a gate's notes on its reds
-(known flakes, files it regenerates) are `omc/bin/<gate>.md` beside it. `just design-integrity-check` is the
-decisions' mechanical check; `/audit`'s `verify` runs it with `--defer-questions`, its push without.
+(known flakes, files it regenerates) are `omc/bin/<gate>.md` beside it. A `verify` that holds a failed run for
+investigation prints `OMC_HOLD <dir>` as its log's last line; `/verify` then never kills it and follows the project's
+`omc/bin/verify.hold.md`. `just design-integrity-check` is the decisions' mechanical check; `/audit`'s `verify` runs it
+with `--defer-questions`, its push without.
 
 ```text
 omc/config.yaml    the base, the branch prefix, the orchestrator model, the tiers and the complexity mapping, the hand-off flag, the paths
