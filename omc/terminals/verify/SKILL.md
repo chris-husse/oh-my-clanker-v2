@@ -223,8 +223,9 @@ the failing tests of the last attempt; `problems` holds the `PROBLEM` lines of e
   `integrity`.
 - Never start an agent or a skill that starts one or that talks to the owner: the report and its `OUTCOME` line are
   the whole answer; the one exception is `/investigate <env>` of a held run (step 3), with the inline `/explain` it
-  runs, only as the project's hold note and env briefing say; no other skill or agent, a question or `BLOCKED:` of
-  that investigation is never relayed, and `BLOCKED:` is never fixed.
+  runs, only as the project's hold note and env briefing say; no other skill or agent; a question of that
+  investigation is never relayed to the owner (it is a `BLOCKED:` result); its `BLOCKED:` ends the terminal's work on
+  the run with release and `needs_user` carrying its error, and is never fixed around.
 - Never run the gate inside a tool call (it starts detached), never a run of this run's beside another, never stop a
   run this terminal did not start, never kill a held run (`OMC_HOLD`).
 - Never take a partial run or a run started on a dirty tree for the verdict.

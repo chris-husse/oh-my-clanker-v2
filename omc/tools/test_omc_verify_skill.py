@@ -108,7 +108,10 @@ class VerifySkillTest(unittest.TestCase):
         self.assertIn('the one exception is `/investigate <env>` of a held run', never)
         self.assertIn('the inline `/explain` it runs, only as the project\'s hold note and env briefing say', never)
         self.assertIn('no other skill or agent', never)
-        self.assertIn('`BLOCKED:` is never fixed', never)
+        self.assertIn('a question of that investigation is never relayed to the owner (it is a `BLOCKED:` result); its '
+                      "`BLOCKED:` ends the terminal's work on the run with release and `needs_user` carrying its error, and "
+                      'is never fixed around', never)
+        self.assertNotIn('`BLOCKED:` of that investigation is never relayed', never)
 
     def test_the_terminal_does_not_investigate_itself(self):
         text = flat(skill_text())
