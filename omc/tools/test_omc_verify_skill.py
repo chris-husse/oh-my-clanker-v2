@@ -50,15 +50,18 @@ class VerifySkillTest(unittest.TestCase):
         text = flat(skill_text())
         self.assertIn('everything after `OMC_HOLD ` to the end of the line', text)
         self.assertIn('taken from `<root>`', text)
-        self.assertIn('realpath -e --', text)
-        self.assertIn('test -d', text)
-        self.assertIn('test -n "$t"', text)
+        self.assertIn('t=$(CDPATH= cd -P -- target 2>/dev/null && pwd -P)', text)
+        self.assertIn('d=$(CDPATH= cd -P -- "$dir" 2>/dev/null && pwd -P)', text)
+        self.assertIn('case "$d" in "$t"/?*) echo held;; esac', text)
+        self.assertNotIn('realpath', text)
 
     def test_held_dir_text_is_vetted_and_the_tool_named(self):
         text = flat(skill_text())
-        self.assertIn('a quote, a backtick, a `$`, a backslash or a newline is `needs_user` at once, before it is put', text)
+        self.assertIn('a single or double quote, a backtick, a `$`, a backslash or a newline is `needs_user` at once, '
+                      'before it is put', text)
         self.assertIn("dir='<dir>'", text)
-        self.assertIn('GNU `realpath -e` (`grealpath` from coreutils on macOS)', text)
+        self.assertNotIn('GNU', text)
+        self.assertNotIn('grealpath', text)
         self.assertIn('which fails closed', text)
 
     def test_held_rule_needs_a_live_run(self):
@@ -240,16 +243,13 @@ class RunnerSnippetTest(unittest.TestCase):
 
 
 def held_snippet():
-    """The bash one-liner of the held-run check: the first fenced bash block holding `realpath -e`."""
+    """The bash one-liner of the held-run check: the first fenced bash block holding `pwd -P`."""
     for block in re.findall(r'```bash\n(.*?)```', skill_text(), re.S):
-        if 'realpath -e' in block:
+        if 'pwd -P' in block:
             return block.strip()
     raise AssertionError('no held-run snippet in the skill')
 
 
-@unittest.skipUnless(
-    shutil.which('realpath') and subprocess.run(['realpath', '-e', '--', '/'], capture_output=True).returncode == 0,
-    'needs GNU realpath -e')
 class HeldSnippetTest(unittest.TestCase):
     """The snippet extracted from the skill, run in a scratch root, for what it prints as `<dir>` varies."""
 
@@ -309,6 +309,13 @@ class HeldSnippetTest(unittest.TestCase):
         self.assertEqual(self.run_snippet(os.path.join(self.root, 'target')), '')
         self.assertEqual(self.run_snippet(os.path.join(self.root, 'target', 'missing')), '')
         self.assertEqual(self.run_snippet(''), '')
+
+    def test_a_cdpath_does_not_redirect_a_relative_dir(self):
+        self.mkdir('target/a')
+        other = self.mkdir('other/target/a')
+        cmd = held_snippet().replace('<root>', shlex.quote(self.root)).replace('<dir>', 'target/a')
+        r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, env=dict(os.environ, CDPATH=other))
+        self.assertEqual(r.stdout.strip(), 'held')
 
 
 if __name__ == '__main__':

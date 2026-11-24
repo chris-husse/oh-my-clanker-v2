@@ -123,18 +123,19 @@ after the passing run (below). When both lists are empty, every step about them 
    only while `kill -0 <pid>` succeeds and no exit file exists; otherwise step 6 applies (step 5, when the exit file
    is there) and the stale marker is not followed. `<dir>` is everything after `OMC_HOLD ` to the end of the
    line (it may hold spaces); a relative one is taken from `<root>`. `<dir>` is log text, which a test can write: a
-   `<dir>` containing a quote, a backtick, a `$`, a backslash or a newline is `needs_user` at once, before it is put
+   `<dir>` containing a single or double quote, a backtick, a `$`, a backslash or a newline is `needs_user` at once, before it is put
    into any command. Otherwise it counts only when its resolved path is a directory under the resolved
    `<root>/target`, checked on resolved paths, never on the text (`..` and symlinks pass a text prefix), with `<dir>`
    passed through a variable assigned in single quotes:
 
    ```bash
-   (cd <root> && dir='<dir>' && t=$(realpath -e -- target) && test -n "$t" && d=$(realpath -e -- "$dir") && test -d "$d" && case "$d" in "$t"/?*) echo held;; esac)
+   (cd <root> && dir='<dir>' && t=$(CDPATH= cd -P -- target 2>/dev/null && pwd -P) && d=$(CDPATH= cd -P -- "$dir" 2>/dev/null && pwd -P) && case "$d" in "$t"/?*) echo held;; esac)
    ```
 
    It prints `held` only for a directory under `<root>/target/`; a missing `target`, a missing `<dir>`, a `<dir>`
-   outside it or `target` itself print nothing. It needs GNU `realpath -e` (`grealpath` from coreutils on macOS); a
-   system without it prints nothing too, which fails closed: never a skipped check. No `held` (a `<dir>` outside the
+   outside it or `target` itself print nothing. `cd -P` and `pwd -P` resolve symlinks and `..` in plain POSIX shell
+   (stock macOS included) and fail on a directory that does not exist, so a missing `target` or `<dir>` prints nothing,
+   which fails closed: never a skipped check. No `held` (a `<dir>` outside the
    target, one that does not exist, an empty one, one with a character above) is never acted on: `needs_user`, naming
    the line and the pid, and the run is left going.
 
