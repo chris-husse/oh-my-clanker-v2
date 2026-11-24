@@ -349,5 +349,23 @@ class SpacedPrimary(InvestigateCase):
         self.assertEqual(json.loads(words[words.index('--settings') + 1]), deny)
 
 
+class SkillTextTest(unittest.TestCase):
+    """omc/skills/investigate/SKILL.md: what an outer skill (the /verify terminal on a held run) relies on."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.path.join(os.path.dirname(HERE), 'skills', 'investigate', 'SKILL.md')
+        with open(path, encoding='utf-8') as f:
+            cls.text = ' '.join(f.read().split())
+
+    def test_a_briefing_may_make_the_run_unattended(self):
+        self.assertIn('A briefing may also make the run **unattended**: then nothing calls `AskUserQuestion`', self.text)
+        self.assertIn('ends the investigation with a result whose first line is `BLOCKED: <cause>`', self.text)
+        self.assertIn('a missing lead (step 2) and a step 0 refusal are `BLOCKED:` too', self.text)
+
+    def test_the_worktrees_briefing_wins_over_the_primary_checkouts(self):
+        self.assertIn("When both exist, the worktree's wins", self.text)
+
+
 if __name__ == '__main__':
     unittest.main()
