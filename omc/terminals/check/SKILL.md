@@ -54,11 +54,23 @@ so it starts the run detached, from the worktree, and polls it:
 (cd <root> && rm -f .cache/omc/gates/check.exit && nohup just omc gate run check >/dev/null 2>&1 & echo $!)
 ```
 
-The line it prints is the run's pid. The run writes its exit code into `.cache/omc/gates/check.exit` when it ends,
+The line it prints is `just`'s pid, `<pid>`, not the runner's: a stop of `just` leaves the runner, and the
+harness and services under it, going. The runner is the python process `omc/tools/omc.py gate run check`, the child
+of `<pid>` (`pgrep -P`); right after the start, resolve it, with `<pid>` the printed line:
+
+```bash
+p=<pid>; for i in $(seq 20); do c=$(pgrep -P "$p"); test -n "$c" && { echo "$c"; break; }; kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+```
+
+It prints the child's pid, the `<runner pid>`: when that process is a shell (`ps -o args= -p <child>` does not hold
+`omc/tools/omc.py`), run it again on that child. Nothing printed and `<pid>` gone: the run already ended, and the exit
+file holds its code. A stop of a run is `kill <runner pid>`, never a `kill` of `<pid>`; the run ends its command's
+group and writes 143, which the exit file is waited for.
+
+The run writes its exit code into `.cache/omc/gates/check.exit` when it ends,
 beside its log `.cache/omc/gates/check.log`; those two files are the whole of its state. Never a file outside the
 worktree (a `/tmp/…` path is shared with the runs of every other worktree), never a wrapper of this terminal's own
-around the command. A stop of a run of this terminal's is `kill <pid>`: the run ends its command's group and writes
-143. A run whose pid is gone (`kill -0 <pid>` fails) with no exit file died.
+around the command. A run whose pid is gone (`kill -0 <pid>` fails) with no exit file died.
 
 ## The loop
 
@@ -74,7 +86,7 @@ around the command. A stop of a run of this terminal's is `kill <pid>`: the run 
    that writes nothing that long itself: the log's last line `no output for <s> s: killed` and exit 124 are a red
    attempt, the step it was in its red step. Without one, the gate never stops a run on its own, and the check is
    this terminal's: the log has not grown for a minute while the run still goes (and is not waiting for a slot): it
-   is likely stuck. Read the end of the log; when it is stuck, stop the run (`kill <pid>`): the attempt is red, the
+   is likely stuck. Read the end of the log; when it is stuck, stop the run (`kill <runner pid>`, then wait for the exit file): the attempt is red, the
    step it was in its red step. A run that died is a red attempt too.
 5. **Done.** The exit file's code and the log are the attempt's report. Exit 0 of a full run started on a clean
    tree, and then `just omc gate passed check` exits 0, ends the loop: the outcome `passed`. Anything else is a red

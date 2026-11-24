@@ -120,6 +120,37 @@ class VerifySkillTest(unittest.TestCase):
         self.assertIn('the hold note may have it run is `/investigate <env>`', text)
 
 
+class GateTerminalsStopTheRunnerTest(unittest.TestCase):
+    """A stop is `kill <runner pid>`: SIGTERM to `just`'s pid ends `just` and leaves the gate runner (python) running."""
+    GATES = ('check', 'build', 'verify')
+
+    def text(self, gate):
+        path = os.path.join(REPO, 'omc', 'terminals', gate, 'SKILL.md')
+        with open(path, encoding='utf-8') as f:
+            return flat(f.read())
+
+    def test_no_terminal_stops_a_run_through_the_printed_pid(self):
+        for gate in self.GATES:
+            with self.subTest(gate=gate):
+                self.assertNotIn('`kill <pid>`', self.text(gate))
+
+    def test_each_terminal_resolves_and_kills_the_runner_pid(self):
+        for gate in self.GATES:
+            with self.subTest(gate=gate):
+                text = self.text(gate)
+                self.assertIn("The line it prints is `just`'s pid, `<pid>`, not the runner's", text)
+                self.assertIn(f'the python process `omc/tools/omc.py gate run {gate}`', text)
+                self.assertIn('pgrep -P', text)
+                self.assertIn('`kill <runner pid>`', text)
+                self.assertIn('the exit file is waited for', text)
+                self.assertIn('the run already ended', text)
+
+    def test_the_stuck_rule_stops_the_runner(self):
+        for gate in ('check', 'verify'):
+            with self.subTest(gate=gate):
+                self.assertIn('stop the run (`kill <runner pid>`, then wait for the exit file)', self.text(gate))
+
+
 def held_snippet():
     """The bash one-liner of the held-run check: the first fenced bash block holding `realpath -e`."""
     for block in re.findall(r'```bash\n(.*?)```', skill_text(), re.S):

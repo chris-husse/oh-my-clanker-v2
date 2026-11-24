@@ -83,11 +83,23 @@ after the passing run (below). When both lists are empty, every step about them 
    (cd <root> && rm -f .cache/omc/gates/verify.exit && nohup just omc gate run verify >/dev/null 2>&1 & echo $!)
    ```
 
-   The line it prints is the run's pid. The run writes its exit code into `.cache/omc/gates/verify.exit` when it
+   The line it prints is `just`'s pid, `<pid>`, not the runner's: a stop of `just` leaves the runner, and the
+   harness and services under it, going. The runner is the python process `omc/tools/omc.py gate run verify`, the child
+   of `<pid>` (`pgrep -P`); right after the start, resolve it, with `<pid>` the printed line:
+
+   ```bash
+   p=<pid>; for i in $(seq 20); do c=$(pgrep -P "$p"); test -n "$c" && { echo "$c"; break; }; kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+   ```
+
+   It prints the child's pid, the `<runner pid>`: when that process is a shell (`ps -o args= -p <child>` does not hold
+   `omc/tools/omc.py`), run it again on that child. Nothing printed and `<pid>` gone: the run already ended, and the exit
+   file holds its code. A stop of a run is `kill <runner pid>`, never a `kill` of `<pid>`; the run ends its command's
+   group and writes 143, which the exit file is waited for.
+
+   The run writes its exit code into `.cache/omc/gates/verify.exit` when it
    ends, beside its log `.cache/omc/gates/verify.log`; those two files are the whole of its state. Never a file
    outside the worktree (a `/tmp/…` path is shared with the runs of every other worktree), never a wrapper of this
-   terminal's own around the command; a stop of a run of this terminal's is `kill <pid>` (the run ends its command's
-   group and writes 143). An exit 2 with `error: no gate command omc/bin/verify` (or `is not
+   terminal's own around the command; a stop of a run of this terminal's is `kill <runner pid>` (above). An exit 2 with `error: no gate command omc/bin/verify` (or `is not
    executable`) is the project's setup, not a red: `needs_user`, naming it. Never start a run while one of this
    terminal's is still going; a run this terminal did not start that holds what the project's command needs (its
    error names a lock, a port or a process held) is never stopped (the owner may have started it): `needs_user`,
@@ -101,7 +113,7 @@ after the passing run (below). When both lists are empty, every step about them 
    `no output for <s> s: killed` and exit 124 are the red of the step it was in: name the step in the report, fix it,
    commit the fix, and start again from step 1. Without one, the gate never stops a run for its time or its silence,
    and the check is this terminal's: the log has not grown for a minute while the run still goes (and is not waiting
-   for a slot): it is likely stuck. Read the end of the log; when it is stuck, stop the run (`kill <pid>`), name the
+   for a slot): it is likely stuck. Read the end of the log; when it is stuck, stop the run (`kill <runner pid>`, then wait for the exit file), name the
    step in the report, fix it, commit the fix, and start again from step 1.
 
    **A held run.** A log whose last line is `OMC_HOLD <dir>` is a run held on purpose by the project's command (it

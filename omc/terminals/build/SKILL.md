@@ -57,7 +57,20 @@ option, so it starts the run detached, from the worktree:
 (cd <root> && rm -f .cache/omc/gates/build.exit && nohup just omc gate run build >/dev/null 2>&1 & echo $!)
 ```
 
-The line it prints is the run's pid. The run writes its exit code into `.cache/omc/gates/build.exit` when it ends,
+The line it prints is `just`'s pid, `<pid>`, not the runner's: a stop of `just` leaves the runner, and the
+harness and services under it, going. The runner is the python process `omc/tools/omc.py gate run build`, the child
+of `<pid>` (`pgrep -P`); right after the start, resolve it, with `<pid>` the printed line:
+
+```bash
+p=<pid>; for i in $(seq 20); do c=$(pgrep -P "$p"); test -n "$c" && { echo "$c"; break; }; kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+```
+
+It prints the child's pid, the `<runner pid>`: when that process is a shell (`ps -o args= -p <child>` does not hold
+`omc/tools/omc.py`), run it again on that child. Nothing printed and `<pid>` gone: the run already ended, and the exit
+file holds its code. A stop of a run is `kill <runner pid>`, never a `kill` of `<pid>`; the run ends its command's
+group and writes 143, which the exit file is waited for.
+
+The run writes its exit code into `.cache/omc/gates/build.exit` when it ends,
 beside its log `.cache/omc/gates/build.log`; read the two every 30 seconds until the exit file holds the code (`cat`
 fails while the run goes on):
 
