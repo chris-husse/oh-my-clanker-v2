@@ -131,12 +131,13 @@ after the passing run (below). When both lists are empty, every step about them 
    This terminal reads `omc/bin/verify.hold.md`, the project's briefing, and follows it, with the project's own
    commands (the release ends only the held harness, which the project defines; it is not a stop of a run this
    terminal did not start). The one skill the hold note may have it run is `/investigate <env>`, and the inline,
-   agent-free `/explain` that `/investigate` itself runs: only those, only on a held run, only as the project's hold
-   note says. The terminal passes the skill the lead the note names. On a held run the investigation is unattended: it
-   never asks; a point where it would ask comes back as `BLOCKED: <cause>`, and the terminal follows the hold note (it
-   never relays a question to the owner): release the run and end `needs_user` with the error. The project's note
-   names what is `BLOCKED`; a refusal, a missing skill or a usage line from `/investigate` is `BLOCKED` too, never a
-   reason to investigate or fix another way. No other skill and no other agent is started on a held run. With the
+   agent-free `/explain` that `/investigate` itself runs: only those, only on a held run, only as the hold note and
+   its env briefing say. The terminal passes the skill the lead the note names. On a held run the investigation is
+   unattended: it never asks; it returns `BLOCKED: <cause>` or one of the results the project's env briefing names,
+   and the hold note routes each of those. `BLOCKED:` always ends this terminal's work on that run: release the run
+   and end `needs_user` with the error, and no fix. A refusal, a missing skill or a usage line from `/investigate`
+   counts as `BLOCKED:`, never a reason to investigate or fix another way. The terminal never relays a question to
+   the owner. No other skill and no other agent is started on a held run. With the
    marker but no such file, it ends `needs_user`
    naming the missing `omc/bin/verify.hold.md` and the pid, so that its owner can release the run, and the run is left
    going. After the release the gate run ends red on its own: go on with step 5, from the exit file and the log; once
@@ -222,8 +223,8 @@ the failing tests of the last attempt; `problems` holds the `PROBLEM` lines of e
   `integrity`.
 - Never start an agent or a skill that starts one or that talks to the owner: the report and its `OUTCOME` line are
   the whole answer; the one exception is `/investigate <env>` of a held run (step 3), with the inline `/explain` it
-  runs, only as the project's hold note says; no other skill or agent, and a question or `BLOCKED` of that
-  investigation is never relayed.
+  runs, only as the project's hold note and env briefing say; no other skill or agent, a question or `BLOCKED:` of
+  that investigation is never relayed, and `BLOCKED:` is never fixed.
 - Never run the gate inside a tool call (it starts detached), never a run of this run's beside another, never stop a
   run this terminal did not start, never kill a held run (`OMC_HOLD`).
 - Never take a partial run or a run started on a dirty tree for the verdict.

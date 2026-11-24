@@ -80,33 +80,35 @@ class VerifySkillTest(unittest.TestCase):
         text = flat(skill_text())
         self.assertIn('`/investigate <env>`', text)
         self.assertIn('and the inline, agent-free `/explain` that `/investigate` itself runs: only those, only on a held run, '
-                      'only as the project\'s hold note says', text)
+                      'only as the hold note and its env briefing say', text)
         self.assertIn('passes the skill the lead the note names', text)
         self.assertIn('No other skill and no other agent is started on a held run', text)
 
     def test_the_held_investigation_is_unattended(self):
         text = flat(skill_text())
         self.assertIn('On a held run the investigation is unattended: it never asks', text)
-        self.assertIn('a point where it would ask comes back as `BLOCKED: <cause>`', text)
+        self.assertIn("it returns `BLOCKED: <cause>` or one of the results the project's env briefing names, and the hold "
+                      'note routes each of those', text)
         self.assertNotIn('decides whether it dispatches workers or asks', text)
 
-    def test_a_blocked_investigation_is_not_relayed(self):
+    def test_blocked_ends_the_work_on_the_run_without_a_fix(self):
         text = flat(skill_text())
-        self.assertIn('it never relays a question to the owner', text)
-        self.assertIn('release the run and end `needs_user` with the error', text)
+        self.assertIn("`BLOCKED:` always ends this terminal's work on that run: release the run and end `needs_user` with "
+                      'the error, and no fix', text)
+        self.assertIn('The terminal never relays a question to the owner', text)
 
-    def test_the_project_note_names_what_is_blocked_and_a_refusal_is_blocked(self):
+    def test_a_refusal_missing_skill_or_usage_line_counts_as_blocked(self):
         text = flat(skill_text())
-        self.assertIn("The project's note names what is `BLOCKED`", text)
-        self.assertIn('a refusal, a missing skill or a usage line from `/investigate` is `BLOCKED` too, never a reason to '
-                      'investigate or fix another way', text)
+        self.assertIn('A refusal, a missing skill or a usage line from `/investigate` counts as `BLOCKED:`, never a reason '
+                      'to investigate or fix another way', text)
 
     def test_never_list_forbids_other_agents_and_skills_but_names_the_exception(self):
         never = flat(skill_text().split('## Never', 1)[1])
         self.assertIn('Never start an agent or a skill that starts one or that talks to the owner', never)
         self.assertIn('the one exception is `/investigate <env>` of a held run', never)
-        self.assertIn('the inline `/explain` it runs', never)
+        self.assertIn('the inline `/explain` it runs, only as the project\'s hold note and env briefing say', never)
         self.assertIn('no other skill or agent', never)
+        self.assertIn('`BLOCKED:` is never fixed', never)
 
     def test_the_terminal_does_not_investigate_itself(self):
         text = flat(skill_text())

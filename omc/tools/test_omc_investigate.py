@@ -360,8 +360,21 @@ class SkillTextTest(unittest.TestCase):
 
     def test_a_briefing_may_make_the_run_unattended(self):
         self.assertIn('A briefing may also make the run **unattended**: then nothing calls `AskUserQuestion`', self.text)
-        self.assertIn('ends the investigation with a result whose first line is `BLOCKED: <cause>`', self.text)
-        self.assertIn('a missing lead (step 2) and a step 0 refusal are `BLOCKED:` too', self.text)
+        self.assertIn('ends the investigation with a result line that starts with exactly one label', self.text)
+
+    def test_tooling_access_and_missing_input_stay_blocked(self):
+        self.assertIn('Tooling and access failures, a missing lead (step 2) and missing input end with `BLOCKED: <cause>`',
+                      self.text)
+
+    def test_an_unattended_briefing_may_name_non_blocked_results(self):
+        self.assertIn('may name its own non-blocked results for the pauses that are not tooling or access failures '
+                      '(a dead end, conflicting evidence, an inconclusive finding) and for a hold that ended '
+                      'mid-investigation', self.text)
+        self.assertIn('`UNRESOLVED: <what is unknown>` and `HOLD_ENDED: <what was gathered>`', self.text)
+
+    def test_a_step_0_refusal_is_a_plain_refusal(self):
+        self.assertIn('A step 0 refusal is a plain refusal, which a caller treats as blocked', self.text)
+        self.assertNotIn('a step 0 refusal are `BLOCKED:` too', self.text)
 
     def test_the_worktrees_briefing_wins_over_the_primary_checkouts(self):
         self.assertIn("When both exist, the worktree's wins", self.text)

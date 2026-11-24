@@ -204,12 +204,18 @@ sequential when one's output is another's input.
 for its environment (e.g. a local test-run mode where an outer skill already
 fanned out one investigator per failure — the investigation then runs as a
 focused leaf doing its own reads in-thread). A briefing may also make the run
-**unattended**: then nothing calls `AskUserQuestion`; every point where this
-skill would ask, pause for the user or halt as "Blocked — pause with a precise
-ask" ends the investigation with a result whose first line is
-`BLOCKED: <cause>`; a missing lead (step 2) and a step 0 refusal are
-`BLOCKED:` too. Defer to the briefing; the confidence rules, halting, the
-folder and reporting below still apply.
+**unattended**: then nothing calls `AskUserQuestion`, and every point where
+this skill would ask, pause for the user or halt as "Blocked — pause with a
+precise ask" ends the investigation with a result line that starts with exactly
+one label. Tooling and access failures, a missing lead (step 2) and missing
+input end with `BLOCKED: <cause>`. An unattended briefing may name its own
+non-blocked results for the pauses that are not tooling or access failures (a
+dead end, conflicting evidence, an inconclusive finding) and for a hold that
+ended mid-investigation (the project uses `UNRESOLVED: <what is unknown>` and
+`HOLD_ENDED: <what was gathered>`). A step 0 refusal is a plain refusal, which a
+caller treats as blocked: with no briefing there is no unattended run. Defer to
+the briefing; the confidence rules, halting, the folder and reporting below
+still apply.
 
 ### 7. Halt
 
