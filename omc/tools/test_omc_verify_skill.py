@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -144,11 +145,98 @@ class GateTerminalsStopTheRunnerTest(unittest.TestCase):
                 self.assertIn('`kill <runner pid>`', text)
                 self.assertIn('the exit file is waited for', text)
                 self.assertIn('the run already ended', text)
+                self.assertIn("ps -o args= -p \"$x\" | grep -q 'omc/tools/omc.py'", text)
+                self.assertIn('for x in $(pgrep -P "$p")', text)
+                self.assertIn('p=$c; done; echo "$p"', text)
+                self.assertIn('It prints the deepest descendant whose command names `omc/tools/omc.py`', text)
+                self.assertNotIn('run it again on that child', text)
+                self.assertNotIn('is a shell', text)
 
     def test_the_stuck_rule_stops_the_runner(self):
         for gate in ('check', 'verify'):
             with self.subTest(gate=gate):
                 self.assertIn('stop the run (`kill <runner pid>`, then wait for the exit file)', self.text(gate))
+
+
+def runner_snippet(gate):
+    """The bash one-liner resolving the runner pid: the first fenced bash block of the gate's skill holding `pgrep -P`."""
+    path = os.path.join(REPO, 'omc', 'terminals', gate, 'SKILL.md')
+    with open(path, encoding='utf-8') as f:
+        blocks = re.findall(r'```bash\n(.*?)```', f.read(), re.S)
+    return next(b.strip() for b in blocks if 'pgrep -P' in b)
+
+
+FAKE_RUNNER = """\
+# a stand-in for `just` -> sh -> uv -> the python runner -> the gate command: this file is run as `sh <path> <depth>`
+depth=$1
+if [ "$depth" -gt 0 ]; then
+    sh "$0" $((depth - 1)) &
+    wait
+else
+    echo $$ > "$D/runner.pid"
+    sh "$D/bin/gate" &
+    wait
+fi
+"""
+
+
+@unittest.skipUnless(shutil.which('pgrep') and shutil.which('ps') and shutil.which('bash'), 'needs pgrep, ps and bash')
+class RunnerSnippetTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        os.makedirs(os.path.join(self.dir, 'omc', 'tools'))
+        os.makedirs(os.path.join(self.dir, 'bin'))
+        self.runner = os.path.join(self.dir, 'omc', 'tools', 'omc.py')
+        with open(self.runner, 'w') as f:
+            f.write(FAKE_RUNNER)
+        with open(os.path.join(self.dir, 'bin', 'gate'), 'w') as f:
+            f.write(f'touch {shlex.quote(self.dir)}/gate.started\nsleep 60 &\nwait\n')
+
+    def start(self, depth):
+        """The root, `just`'s stand-in (its args hold no omc/tools/omc.py), the fake runner `depth` levels under it."""
+        env = dict(os.environ, D=self.dir)
+        proc = subprocess.Popen(['bash', '-c', f'sh {shlex.quote(self.runner)} {depth} & wait', 'just'], env=env,
+                                start_new_session=True)
+        self.addCleanup(self.stop, proc)
+        for _ in range(100):
+            if os.path.exists(os.path.join(self.dir, 'gate.started')):
+                return proc
+            time.sleep(0.05)
+        self.fail('the fake gate did not start')
+
+    @staticmethod
+    def stop(proc):
+        try:
+            os.killpg(proc.pid, 9)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+
+    def resolve(self, gate, pid):
+        out = subprocess.run(['bash', '-c', runner_snippet(gate).replace('<pid>', str(pid))], capture_output=True,
+                             text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_the_deepest_process_naming_omc_py_is_the_runner_not_a_shell_hop(self):
+        for gate in ('check', 'build', 'verify'):
+            with self.subTest(gate=gate):
+                for name in ('gate.started', 'runner.pid'):
+                    if os.path.exists(os.path.join(self.dir, name)):
+                        os.remove(os.path.join(self.dir, name))
+                proc = self.start(2)
+                with open(os.path.join(self.dir, 'runner.pid')) as f:
+                    runner = f.read().strip()
+                got = self.resolve(gate, proc.pid)
+                self.assertEqual(got, runner)
+                self.assertNotEqual(got, str(proc.pid))
+                self.stop(proc)
+
+    def test_without_a_descendant_it_prints_the_given_pid(self):
+        sleeper = subprocess.Popen(['sleep', '60'])
+        self.addCleanup(lambda: (sleeper.kill(), sleeper.wait()))
+        self.assertEqual(self.resolve('verify', sleeper.pid), str(sleeper.pid))
 
 
 def held_snippet():

@@ -54,17 +54,19 @@ so it starts the run detached, from the worktree, and polls it:
 (cd <root> && rm -f .cache/omc/gates/check.exit && nohup just omc gate run check >/dev/null 2>&1 & echo $!)
 ```
 
-The line it prints is `just`'s pid, `<pid>`, not the runner's: a stop of `just` leaves the runner, and the
-harness and services under it, going. The runner is the python process `omc/tools/omc.py gate run check`, the child
-of `<pid>` (`pgrep -P`); right after the start, resolve it, with `<pid>` the printed line:
+The line it prints is `just`'s pid, `<pid>`, not the runner's: between `just` and the runner (the python process
+`omc/tools/omc.py gate run check`) lie a shell and `uv`, and a stop of any of those leaves the runner, and the harness
+and services under it, going. Right after the start, resolve the runner, with `<pid>` the printed line (`pgrep -P`
+lists a process's children):
 
 ```bash
-p=<pid>; for i in $(seq 20); do c=$(pgrep -P "$p"); test -n "$c" && { echo "$c"; break; }; kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+p=<pid>; for i in $(seq 40); do c=""; for x in $(pgrep -P "$p"); do ps -o args= -p "$x" | grep -q 'omc/tools/omc.py' && { c=$x; break; }; done; [ -n "$c" ] || break; p=$c; done; echo "$p"
 ```
 
-It prints the child's pid, the `<runner pid>`: when that process is a shell (`ps -o args= -p <child>` does not hold
-`omc/tools/omc.py`), run it again on that child. Nothing printed and `<pid>` gone: the run already ended, and the exit
-file holds its code. A stop of a run is `kill <runner pid>`, never a `kill` of `<pid>`; the run ends its command's
+It prints the deepest descendant whose command names `omc/tools/omc.py`: the `<runner pid>`. While no descendant has
+started it prints `<pid>` itself: run it again, for up to ten seconds, until the printed pid differs from `<pid>`;
+`<pid>` gone and nothing else printed: the run already ended, and the exit file holds its code.
+A stop of a run is `kill <runner pid>`, never a `kill` of `<pid>`; the run ends its command's
 group and writes 143, which the exit file is waited for.
 
 The run writes its exit code into `.cache/omc/gates/check.exit` when it ends,
