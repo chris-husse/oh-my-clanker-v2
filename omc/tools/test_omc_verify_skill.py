@@ -76,6 +76,30 @@ class VerifySkillTest(unittest.TestCase):
     def test_a_held_run_keeps_one_verify_slot(self):
         self.assertIn('keeps its `verify` slot', flat(skill_text()))
 
+    def test_a_held_run_may_run_investigate_and_nothing_else(self):
+        text = flat(skill_text())
+        self.assertIn('`/investigate <env>`', text)
+        self.assertIn('only that skill, only on a held run, only as the project\'s hold note says', text)
+        self.assertIn('passes the skill the lead the note names', text)
+        self.assertIn('skill\'s own env briefing decides whether it dispatches workers or asks', text)
+
+    def test_a_blocked_or_owner_question_investigation_is_not_relayed(self):
+        text = flat(skill_text())
+        self.assertIn('BLOCKED', text)
+        self.assertIn('never relays that question', text)
+        self.assertIn('follows the hold note (releases the run) and ends `needs_user` with the error', text)
+
+    def test_never_list_forbids_other_agents_and_skills_but_names_the_exception(self):
+        never = flat(skill_text().split('## Never', 1)[1])
+        self.assertIn('Never start an agent or a skill that starts one or that talks to the owner', never)
+        self.assertIn('the one exception is `/investigate <env>` of a held run', never)
+        self.assertIn('no other skill or agent', never)
+
+    def test_investigation_is_not_claimed_to_be_this_terminals_own_mcp_work(self):
+        text = flat(skill_text())
+        self.assertNotIn('it investigates and releases the run itself', text)
+        self.assertNotIn('MCP tools', text)
+
 
 def held_snippet():
     """The bash one-liner of the held-run check: the first fenced bash block holding `realpath -e`."""

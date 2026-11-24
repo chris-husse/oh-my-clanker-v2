@@ -128,9 +128,14 @@ after the passing run (below). When both lists are empty, every step about them 
    is never killed: the stuck-detection is suspended while that holds. A marker that stopped repeating while the pid
    lives falls back to the ordinary rule, minus the kill: `needs_user`, naming the pid and the last line.
 
-   This terminal reads `omc/bin/verify.hold.md`, the project's briefing, and follows it: it investigates and releases
-   the run itself with the project's own commands (the release ends only the held harness, which the project defines;
-   it is not a stop of a run this terminal did not start). With the marker but no such file, it ends `needs_user`
+   This terminal reads `omc/bin/verify.hold.md`, the project's briefing, and follows it, with the project's own
+   commands (the release ends only the held harness, which the project defines; it is not a stop of a run this
+   terminal did not start). The one skill the hold note may have it run is `/investigate <env>`: only that skill, only
+   on a held run, only as the project's hold note says. The terminal passes the skill the lead the note names; the
+   skill's own env briefing decides whether it dispatches workers or asks (the project's briefing for a held run
+   makes it a leaf that asks nobody). When the investigation returns BLOCKED or asks for the owner, this terminal
+   never relays that question: it follows the hold note (releases the run) and ends `needs_user` with the error. No
+   other skill and no other agent is started on a held run. With the marker but no such file, it ends `needs_user`
    naming the missing `omc/bin/verify.hold.md` and the pid, so that its owner can release the run, and the run is left
    going. After the release the gate run ends red on its own: go on with step 5, from the exit file and the log; once
    the project's release has run, never end a turn with the run still held.
@@ -214,7 +219,8 @@ the failing tests of the last attempt; `problems` holds the `PROBLEM` lines of e
   row into the record or a question file: what needs a ruling is `needs_user`, and the log's own problems are
   `integrity`.
 - Never start an agent or a skill that starts one or that talks to the owner: the report and its `OUTCOME` line are
-  the whole answer.
+  the whole answer; the one exception is `/investigate <env>` of a held run (step 3), only as the project's hold note
+  says; no other skill or agent, and a question or BLOCKED of that investigation is never relayed.
 - Never run the gate inside a tool call (it starts detached), never a run of this run's beside another, never stop a
   run this terminal did not start, never kill a held run (`OMC_HOLD`).
 - Never take a partial run or a run started on a dirty tree for the verdict.
