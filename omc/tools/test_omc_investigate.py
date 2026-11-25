@@ -122,7 +122,7 @@ class InvestigateCase(unittest.TestCase):
 
     def expected_startup(self, folder, text=TEXT, primary=None):
         return ['claude', '-n', SLUG, '--model', self.model, '--add-dir', folder,
-                '--settings', investigate.deny_settings(primary or self.repo.work), f'/investigate prod {text}']
+                '--settings', investigate.deny_settings(primary or self.repo.work), f'/omc2:investigate prod {text}']
 
     def again(self, keep_folders=False):
         """Ready for one more run in the same case: the shell's log, the slug answers' place and (unless
@@ -198,13 +198,13 @@ class InvestigateTest(InvestigateCase):
         call = self.assertStarted(r)
         folder = self.folder()
         self.assertTrue(call['argv'][2].endswith('; ' + shlex.join(self.expected_startup(folder))), call['argv'])
-        self.assertIn(f'→ session: starting fish on claude "/investigate prod {TEXT}"', r.stderr)
+        self.assertIn(f'→ session: starting fish on claude "/omc2:investigate prod {TEXT}"', r.stderr)
         self.assertEqual(json.loads(investigate.deny_settings(self.repo.work)),
                          {'permissions': {'deny': [f'Edit(/{self.repo.work}/**)', f'Write(/{self.repo.work}/**)',
                                                    f'NotebookEdit(/{self.repo.work}/**)']}})
         self.assertEqual(investigate.startup(SLUG, '', '/f', '/p', 'x', True),
                          ['direnv', 'exec', '.', 'claude', '-n', SLUG, '--add-dir', '/f', '--settings',
-                          investigate.deny_settings('/p'), '/investigate prod x'])
+                          investigate.deny_settings('/p'), '/omc2:investigate prod x'])
 
     def test_the_seed_survives_quotes(self):
         text = 'why does "x" cost $5; really'
@@ -223,7 +223,7 @@ class InvestigateTest(InvestigateCase):
         run = subprocess.run(('/bin/sh', '-c', startup), env={**self.env, 'PATH': self.bin_dir + os.pathsep
                                                                + os.environ['PATH']}, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(json.loads(self.read(self.claude_log))['argv'][-1], f'/investigate prod {text}')
+        self.assertEqual(json.loads(self.read(self.claude_log))['argv'][-1], f'/omc2:investigate prod {text}')
 
     def test_the_launch_env(self):
         r = self.investigate(TEXT)

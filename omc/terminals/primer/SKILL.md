@@ -30,7 +30,7 @@ an empty brief, is `failed`.
 
 ## 2. Where to look
 
-The context map of `.claude/skills/explain/SKILL.md` (its step 1) is the order of authority: read it there and
+The context map of `omc/skills/explain/SKILL.md` (its step 1) is the order of authority: read it there and
 follow it; an earlier source wins when two disagree.
 
 Start at the indexes the map names, where the project has them, to find the themes, stories and documents the brief
@@ -55,7 +55,7 @@ by file and symbol), each with one line on what it says that matters to the brie
   story (its file › its heading, its id) and its `Rules` line.
 - **The protected documents**: the documents of `paths.protected` the brief reaches; each page that lags a rule named
   with the rule it lags.
-- **The code**: the files and symbols (and `.claude/skills/` when the brief reaches a skill) that hold what the brief
+- **The code**: the files and symbols (and `omc/skills/` when the brief reaches a skill) that hold what the brief
   changes, and where the code and the pages disagree.
 - **The open questions**: each question of a question file (`paths.questions`, a file whose first line starts
   `# Questions: `) whose `Status` is `open` and that touches the brief, by its `### Q<k>` heading, and what its answer

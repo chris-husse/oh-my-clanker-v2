@@ -1,0 +1,14 @@
+{
+  "name": "oh-my-clanker-v2",
+  "description": "Marketplace for the omc2 plugin",
+  "owner": { "name": "Chris Husse" },
+  "plugins": [
+    {
+      "name": "omc2",
+      "description": "The skills of oh-my-clanker v2, served from the omc/ folder of the repository you work in",
+      "version": "2.0.1",
+      "source": "./",
+      "author": { "name": "Chris Husse" }
+    }
+  ]
+}

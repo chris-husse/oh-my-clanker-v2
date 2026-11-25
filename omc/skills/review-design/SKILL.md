@@ -114,7 +114,7 @@ their open questions) and note whether it exists yet, and note the log's last id
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions list | tail -1)
 ```
 
-Each question goes through `/answer-doubt` (`.claude/skills/answer-doubt/SKILL.md`), followed by reading it, with this
+Each question goes through `/answer-doubt` (`omc/skills/answer-doubt/SKILL.md`), followed by reading it, with this
 input (its step 1):
 
 - **The question**, in one or two sentences, in the owner's words where the unit has them.

@@ -1,5 +1,5 @@
 """`just investigate <text…>`: a prod investigation of the text, in the primary checkout, one step line each on stderr
-(`→ <what> … [ok]`, `[warn] <why>` or `[failed] <why>`). Always prod: the seed is `/investigate prod <text>`. First the
+(`→ <what> … [ok]`, `[warn] <why>` or `[failed] <why>`). Always prod: the seed is `/omc2:investigate prod <text>`. First the
 hook: the primary's `omc/hook/investigation/investigation-context.prod.md` (the project's own, never shipped), else
 refused before anything else, naming it and the `investigation-context.*.md` files there are. On macOS the fish title
 hook's conf.d copy is reconciled (a failure a `[warn]`). Then under `just design`'s start lock
@@ -11,7 +11,7 @@ recipe's shell pull; a move is a `[warn]`). Out of the lock: the slug, one `clau
 refused. No worktree, no brief, no notification wiring. The launch: `launch_env` plus `OMC_INVESTIGATION=<folder>`, the
 herdr tab and the terminal title the slug, fixed for the shell's life, and the interactive shell of `$SHELL` in the
 primary running `claude -n <slug> [--model <orchestrator-model>] --add-dir <folder> --settings <deny rules>
-'/investigate prod <text>'` (under `direnv exec .` when `direnv version` runs); the deny rules refuse Edit, Write and
+'/omc2:investigate prod <text>'` (under `direnv exec .` when `direnv version` runs); the deny rules refuse Edit, Write and
 NotebookEdit on the primary. A first argument `--origin=<dir>` (the recipe's `invocation_directory()`; else `$PWD`) is
 taken off before the text. The pieces it shares with `just design` are launch.py's. The standard library and pyyaml
 (config.py), through the justfile's `uv run`; exit 2 with `error: <why>` on every refusal."""
@@ -58,8 +58,8 @@ def deny_settings(primary):
 
 def startup(slug, model, folder, primary, text, direnv):
     """The launch shell's startup argv: `claude -n <slug> [--model <model>] --add-dir <folder> --settings <deny
-    rules> '/investigate prod <text>'`, under `direnv exec .` when [direnv]."""
-    return shells.startup_argv(session_name=slug, model=model, seed=f'/investigate {ENV} {text}', direnv=direnv,
+    rules> '/omc2:investigate prod <text>'`, under `direnv exec .` when [direnv]."""
+    return shells.startup_argv(session_name=slug, model=model, seed=f'/omc2:investigate {ENV} {text}', direnv=direnv,
                                extra=('--add-dir', folder, '--settings', deny_settings(primary)))
 
 

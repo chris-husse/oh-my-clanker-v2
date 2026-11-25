@@ -1,7 +1,7 @@
 """Tests of omc/tools/lint.py, `just omc lint` (lint checks names, not the flow). Run from
 the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_lint.py
-Each case writes a temporary root: a justfile with `check` that imports omc/omc.just with `decisions` and `omc`, `.claude/skills/record-decision`,
+Each case writes a temporary root: a justfile with `check` that imports omc/omc.just with `decisions` and `omc`, `omc/skills/record-decision`,
 one pipeline skill `design` (steps `fresh` and `done`) and its link, one terminal `rebase`, one gate terminal `check`
 and its link; no git is needed. The last case lints the real tree (in v2, a scratch
 layout of its working tree's omc/)."""
@@ -106,7 +106,7 @@ Run `just check`; fix what is red and run it again.
 '''
 
 FILES = {'justfile': JUSTFILE, 'omc/omc.just': OMC_JUST, DESIGN: DESIGN_SKILL, REBASE: REBASE_SKILL, CHECK: CHECK_SKILL,
-         '.claude/skills/record-decision/SKILL.md': '---\nname: record-decision\ndescription: Record a ruling.\n---\n'}
+         'omc/skills/record-decision/SKILL.md': '---\nname: record-decision\ndescription: Record a ruling.\n---\n'}
 
 
 class LintTest(unittest.TestCase):
@@ -117,8 +117,6 @@ class LintTest(unittest.TestCase):
         self.root = os.path.realpath(tmp.name)
         for path, text in FILES.items():
             self.write(path, text)
-        os.symlink('../../omc/pipeline/design', self.path('.claude/skills/design'))
-        os.symlink('../../omc/terminals/check', self.path('.claude/skills/check'))
 
     def path(self, rel):
         return os.path.join(self.root, rel)
@@ -231,25 +229,6 @@ class LintTest(unittest.TestCase):
     def test_a_repeated_step_is_red(self):
         at = self.append(DESIGN, '\n## `fresh` — again\n')
         self.assertEqual(self.problems(), [(DESIGN, at + 1, 'step')])
-
-    def test_a_missing_link_is_red(self):
-        os.remove(self.path('.claude/skills/design'))
-        self.assertEqual(self.problems(), [(DESIGN, 1, 'link')])
-
-    def test_a_link_elsewhere_is_red(self):
-        os.remove(self.path('.claude/skills/design'))
-        os.symlink('../../omc/terminals/rebase', self.path('.claude/skills/design'))
-        self.assertEqual(self.problems(), [(DESIGN, 1, 'link')])
-
-    def test_a_gate_without_its_link_is_red(self):
-        os.remove(self.path('.claude/skills/check'))
-        self.assertEqual(self.problems(), [(CHECK, 1, 'link')])
-        self.assertIn('.claude/skills/check is not a symbolic link to omc/terminals/check', lint.lint(self.root)[0])
-
-    def test_a_gate_linked_elsewhere_is_red(self):
-        os.remove(self.path('.claude/skills/check'))
-        os.symlink('../../omc/terminals/rebase', self.path('.claude/skills/check'))
-        self.assertEqual(self.problems(), [(CHECK, 1, 'link')])
 
     def test_a_terminal_asking_the_owner_is_red(self):
         at = self.append(REBASE, 'On a conflict, Ask The Owner which side wins.\n')

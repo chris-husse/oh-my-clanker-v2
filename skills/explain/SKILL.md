@@ -1,0 +1,19 @@
+---
+name: explain
+description: "Explain how something works in this project, from the context map and the GitNexus graph, checked against the tree, cited by path:line. `/explain <question>` typed by the owner, or run inline by an agent for where to look, the code a section cites, the callers of what a change touches."
+---
+
+# explain (omc2 proxy)
+
+This skill is a proxy. The skill itself is the project's copy, `omc/skills/explain/SKILL.md`, at the root of the
+repository you are working in (`git rev-parse --show-toplevel`; in a linked worktree, that worktree's root).
+
+1. Read that file now, in full. A repository without `omc/VERSION` is no omc2 project: say so and stop. A project
+   without that file does not have this skill: say so and stop; never improvise it.
+2. Follow it exactly, as if its text stood here. Paths it names beside itself (`worker-mission.md`, `references/…`) are
+   in its folder, `omc/skills/explain/`.
+3. Its input is this invocation's input:
+
+```text
+$ARGUMENTS
+```

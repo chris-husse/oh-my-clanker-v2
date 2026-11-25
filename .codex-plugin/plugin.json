@@ -1,0 +1,13 @@
+{
+  "name": "omc2",
+  "version": "2.0.1",
+  "description": "The skills of oh-my-clanker v2, served from the omc/ folder of the repository you work in.",
+  "author": { "name": "Chris Husse" },
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Oh My Clanker! v2",
+    "shortDescription": "omc2 skills, served from the project's omc/ folder",
+    "category": "Developer Tools"
+  }
+}
