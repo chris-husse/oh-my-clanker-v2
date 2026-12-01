@@ -151,8 +151,11 @@ entry's text below its heading with its links read as text, through the tool's o
 parentheses survives:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && entry=$(just decisions show <n>) && title=$(printf '%s\n' "$entry" | sed -n '1s/^### [0-9][0-9]* //p') && body=$(printf '%s\n' "$entry" | tail -n +2 | UV_PROJECT_ENVIRONMENT=.cache/venv uv run --project omc --frozen python -I -c 'import sys; sys.path.insert(0, "omc/tools/decisions"); from decisions import unlink; print(unlink(sys.stdin.read()).strip())') && test -n "$title" && test -n "$body" && git add -- <log> <page> … && git commit -m "Decision <n>: $title" -m "$body" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> <page> … && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && entry=$(just decisions show <n>) && title=$(printf '%s\n' "$entry" | sed -n '1s/^### [0-9][0-9]* //p') && body=$(printf '%s\n' "$entry" | tail -n +2 | UV_PROJECT_ENVIRONMENT=.cache/venv uv run --project omc --frozen python -I -c 'import sys; sys.path.insert(0, "omc/tools/decisions"); from decisions import unlink; print(unlink(sys.stdin.read()).strip())') && test -n "$title" && test -n "$body" && git add -- <log> <page> … && git commit -m "Decision <n>: $title" -m "$body" -m "<trailer>" -- <log> <page> … && git show --stat --format='%h %s' HEAD)
 ```
+
+`<trailer>` is the attribution trailer the harness's instructions give; with none, the commit drops its
+`-m "<trailer>"`.
 
 ## 8. Report
 

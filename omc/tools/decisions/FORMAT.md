@@ -206,7 +206,9 @@ line and `pending` does not read them.
 decisions in one command. It calls the tool's own functions over one read of git, and reads the log, the record, git
 and the vault's links and nothing else: no build, no test, no gate stage. Every line it prints is
 `PROBLEM: <check>: <detail>`, the inner line in its own form without its leading `PROBLEM: ` (`UNBACKED: …`,
-`PENDING: …`), in the order of the table; then `OK` or `<k> problems`, and exit 1 on any. A refusal prints
+`PENDING: …`), in the order of the table; then `OK` or `<k> problems`, and exit 1 on any; with no decision log (none
+configured, or its file not written yet) and no protected page it is dormant: it prints nothing and exits 0, which is
+green. A refusal prints
 `error: <why>` and exits 2, as the tool's does; so does a missing `origin/<base>` (`git fetch origin`).
 
 | Check | `<check>` | Phase |
@@ -261,7 +263,12 @@ refusal prints `error: <why>` and exits 2, the log untouched; so does a missing 
 | `trim` | drops the entries applied at the merge-base, never a deferred one; prints `<k> entries trimmed` |
 | `resolve` | at a rebase's stop where the log conflicts: settles it entry by entry from git's three sides (`<base>`'s entries, then the commit's own; never one twice) and stages it ("Two branches at once"); prints `decision <n> dropped: …` per trim kept and `resolved: …`; refuses outside a rebase and on an entry both sides changed |
 | `renumber` | after a rebase's log conflict, resolved to `<base>`'s entries and the branch's: the branch's own entries take the ids from `<base>`'s `Next` on, an entry `<base>` trimmed goes, and every reference to them the branch wrote follows, after the rebase and against a base that validates ("Two branches at once"); prints `decision <n> dropped: …` per entry dropped, `decision <old> is now <new>` per moved entry and `<k> entries renumbered` |
-| `check` | `OK`, or `PROBLEM: <the log's path in the vault>:<line>: <kind>: <detail>` lines, exit 1; the kinds `header`, `duplicate-id`, `id-on-main`, `trimmed-on-main`, `out-of-order`, `id-not-below-next`, `malformed-entry`, `dangling-overrule`, `malformed-status`, `dead-link`, `unknown-name`, `edited`, `removed` |
+| `check` | `OK`, or `PROBLEM: <the log's path in the vault>:<line>: <kind>: <detail>` lines, exit 1; the kinds `header`, `duplicate-id`, `id-on-main`, `trimmed-on-main`, `out-of-order`, `id-not-below-next`, `malformed-entry`, `dangling-overrule`, `malformed-status`, `dead-link`, `unknown-name`, `edited`, `removed`, and `dangling-decision` (`<path>:<line>` of the file, not the log's: a reference to a decision anywhere in the working tree, tracked or untracked, naming an id neither the log nor `<base>`'s log ever held) |
+
+Every scan for references to decisions (`check`'s `dangling-decision`, `renumber`'s base validation and its rewrite
+of the lines the branch added, `remove`'s refusal, and so the integrity check) skips omc's shipped folders
+`omc/pipeline/`, `omc/skills/`, `omc/terminals/` and `omc/tools/`: their ids are omc's examples and fixtures, never the
+project's references; `omc/bin/`, `omc/hook/` and every other file are read.
 
 `check`, `guard` and `pending` run in `just design-integrity-check` (# The integrity check), which the verify terminal
 (`/verify`) runs after each full run of the gate, and a `pre-push` hook may run before a push; never in the check gate.

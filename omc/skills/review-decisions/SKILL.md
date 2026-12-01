@@ -41,20 +41,20 @@ otherwise the harness default; this skill names no model.
 **Shell.** Variables do not survive between commands: begin every command with `ROOT=$(git rev-parse --show-toplevel)`
 and run it in a subshell, `(cd "$ROOT" && …)`; the configured paths of `omc/config.yaml` are written out in each
 command: `<log>` is `paths.decision_log` (no log configured: `<log>` is dropped from the command, and a step about the
-log is skipped), `<questions>` and `<specs>` the folders `paths.questions` and `paths.specs`
-(ending with `/`), `<baselines>…` the globs of `paths.baselines`, each as a `':(glob)<glob>'` pathspec. The log is
-written only through `just decisions`; its subcommands are `add-decision`, `apply-decision`, `defer`, `undefer`,
-`update`, `remove`, `confirm`, `overrule`, `show`, `list`, `pending`, `guard`, `trim`, `resolve`, `renumber` and
-`check`, no other; this skill runs `trim`, `check`, `pending`, `list`, `show` and `guard` itself, `renumber` only as
-`omc/terminals/rebase` › "4. The log after the rebase" runs it, `confirm`, `overrule` and `defer` only through
-`/pose-questions` (`defer` also through `/record-decision --defer` and the screenshot review of `/audit`'s `screens`, on
-the owner's word), `undefer` never, and the others only through `/record-decision` and `/apply-decision`. A commit
-stages its paths by name, never `git add -A` or `git add .`, and its message ends with
-`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. One build, test or render at a time among this run's own
-agents and commands; never wait for another worktree's or session's run (their load is reported, not waited out):
-never a run of this run's beside another, and never a command of yours while an agent of yours builds.
-`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
-in each command; `origin/<base>` is its remote branch.
+log is skipped), `<questions>` and `<specs>` the folders `paths.questions` and `paths.specs` (ending with `/`),
+`<baselines>…` the globs of `paths.baselines`, each as a `':(glob)<glob>'` pathspec. The log is written only through
+`just decisions`; its subcommands are `add-decision`, `apply-decision`, `defer`, `undefer`, `update`, `remove`,
+`confirm`, `overrule`, `show`, `list`, `pending`, `guard`, `trim`, `resolve`, `renumber` and `check`, no other; this
+skill runs `trim`, `check`, `pending`, `list`, `show` and `guard` itself, `renumber` only as `omc/terminals/rebase` ›
+"4. The log after the rebase" runs it, `confirm`, `overrule` and `defer` only through `/pose-questions` (`defer` also
+through `/record-decision --defer` and the screenshot review of `/audit`'s `screens`, on the owner's word), `undefer`
+never, and the others only through `/record-decision` and `/apply-decision`. A commit stages its paths by name, never
+`git add -A` or `git add .`, and its message ends with the attribution trailer the harness's instructions give (none
+when they give none). `<trailer>` is that trailer; with none, the commit drops its `-m "<trailer>"`. One build, test or
+render at a time among this run's own agents and commands; never wait for another worktree's or session's run (their
+load is reported, not waited out): never a run of this run's beside another, and never a command of yours while an agent
+of yours builds. `<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and
+written out in each command; `origin/<base>` is its remote branch.
 
 **Talking to the owner.** They are asked through `/pose-questions` (step 2, and an apply agent's stop in step 3; neither
 in a deferred run); this skill's own messages to them are rare: a stop it cannot settle, a CRITICAL question, and the
@@ -94,7 +94,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions trim && jus
 the log alone (whole, with any entry recorded and not yet committed in it):
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> && git commit -m "Decisions trimmed: <k> applied on <base>" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> && git commit -m "Decisions trimmed: <k> applied on <base>" -m "<trailer>" -- <log> && git show --stat --format='%h %s' HEAD)
 ```
 
 With `k` 0, no commit.
@@ -160,7 +160,7 @@ When it lists nothing, no commit. Otherwise, the question files named by their f
 `.md`, and the entries `/pose-questions` reported as recorded:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> <questions><question file>.md … && git commit -m "Questions answered: <question file names> (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <log> <questions><question file>.md … && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <log> <questions><question file>.md … && git commit -m "Questions answered: <question file names> (decisions <n>…)" -m "<trailer>" -- <log> <questions><question file>.md … && git show --stat --format='%h %s' HEAD)
 ```
 
 `(decisions <n>…)` names every entry recorded, confirmed or overruled, `42, 43`; when there is none (every question
@@ -254,7 +254,7 @@ paragraphs and before the next `##` heading), in the form of `omc/terminals/hard
 `just decisions show <n>`), without hardening and without touching any other section. Then commit the record alone:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <record> && git commit -m "Record: rows of the decisions applied on the branch" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <record> && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <record> && git commit -m "Record: rows of the decisions applied on the branch" -m "<trailer>" -- <record> && git show --stat --format='%h %s' HEAD)
 ```
 
 No `PROBLEM: record:` line: no commit. A `PROBLEM: decisions check:` line goes to step 1's paragraph on the rebase
@@ -285,7 +285,7 @@ It prints one `PROBLEM: <file>:<line>: <kind>: <detail>` per break, then `OK` or
   Skill tool. Commit the files it lists in `.cache/reconcile-links/changed.txt`, by name:
 
   ```bash
-  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && test -s .cache/reconcile-links/changed.txt && xargs -d '\n' -a .cache/reconcile-links/changed.txt git add -- && git commit -m "Follow-through: links reconciled (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git show --stat --format='%h %s' HEAD)
+  ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && test -s .cache/reconcile-links/changed.txt && xargs -d '\n' -a .cache/reconcile-links/changed.txt git add -- && git commit -m "Follow-through: links reconciled (decisions <n>…)" -m "<trailer>" && git show --stat --format='%h %s' HEAD)
   ```
 
   A problem it leaves on a protected document waiting for a decision went through `/answer-doubt`: an `Automated` entry
@@ -312,7 +312,7 @@ outside them a disagreement waits in the run's question file, and part (d) takes
 paths, with the question file when it changed:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path> … && git commit -m "Follow-through: <what> (decisions <n>…)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <path> … && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path> … && git commit -m "Follow-through: <what> (decisions <n>…)" -m "<trailer>" -- <path> … && git show --stat --format='%h %s' HEAD)
 ```
 
 ### (c) The questions marked Differs
@@ -327,6 +327,11 @@ it changed: the code changes to the rule; a test changes only to say what its ru
 (b).
 
 ### (d) The gates
+
+**The gate that ends this run depends on who ran it.** Run by hand (the owner typed `/review-decisions` or handed it over
+on their word; no caller said `deferred` or `after review`): `/verify` after (c), the run's verdict, so a run by hand
+never ends on a green `/check` alone. Run from `/implement` or `/audit`: the green `/check` after (c), never `/verify`.
+A `/check` ends with its `OUTCOME` line: that ends `/check`, never this run, and run by hand `/verify` still follows it.
 
 `/check` after every part: run `/check` (through the Skill tool, inline; it runs the check gate detached and
 polled, fixes and reruns within its own bound, and ends with its report and `OUTCOME` line, which are the answer).

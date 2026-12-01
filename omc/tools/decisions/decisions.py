@@ -1311,10 +1311,19 @@ def operation_in_progress(repo):
 HUNK_RE = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
 
 
-def own_dir(repo):
-    """This tool's folder, repo-relative with a trailing slash: its tests write made-up logs, whose ids are fixtures,
-    never references, so neither renumber scan reads it."""
-    return os.path.relpath(os.path.dirname(os.path.realpath(__file__)), os.path.realpath(repo)).replace(os.sep, '/') + '/'
+# The folders of omc/ that omc ships (install.py), the project's own omc/bin/ and omc/hook/ aside: omc's skills, tools
+# and their tests, whose decision ids (`decision 42`, made-up logs) are examples and fixtures, never the project's
+# references. Coupled with install/install.py's `shipped()`, which ships everything under omc/ but VERSION, AGENTS.md,
+# bin/ and hook/: a new folder of omc's under omc/ is shipped at once, and is added here too
+SHIPPED = ('pipeline', 'skills', 'terminals', 'tools')
+
+
+def omc_dirs(repo):
+    """The SHIPPED folders of the omc/ holding this tool, repo-relative with a trailing slash: no scan for references
+    (check, renumber, remove, the integrity check) reads them, so a project's own log never answers for omc's examples."""
+    omc = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    rel = os.path.relpath(omc, os.path.realpath(repo)).replace(os.sep, '/')
+    return tuple(f'{rel}/{d}/' for d in SHIPPED)
 
 
 def branch_files(repo, base, skip=()):
@@ -1343,10 +1352,10 @@ def branch_files(repo, base, skip=()):
     for p in r.stdout.decode('utf-8').split('\0'):
         if p:
             added[p] = None
-    out = {}
+    out, omc = {}, omc_dirs(repo)
     for p, lines in added.items():
         full = os.path.join(repo, p)
-        if p in skip or p.startswith(own_dir(repo)) or not os.path.isfile(full):
+        if p in skip or p.startswith(omc) or not os.path.isfile(full):
             continue
         try:
             with open(full, encoding='utf-8', newline='') as f:
@@ -1358,7 +1367,7 @@ def branch_files(repo, base, skip=()):
 
 def tree_refs(repo):
     """(path, 1-based line, id) of every reference to a decision (decision_refs) in the working tree's text files,
-    tracked and untracked, but this tool's own folder (own_dir): one `git grep`."""
+    tracked and untracked, but omc's shipped folders (omc_dirs): one `git grep`."""
     return _grep_refs(repo, ['--untracked'], '')
 
 
@@ -1370,10 +1379,10 @@ def _grep_refs(repo, args, rev):
                        capture_output=True)
     if r.returncode not in (0, 1):
         raise RefError(f'git grep failed: {r.stderr.decode().strip()}')
-    out, cut = [], len(rev) + 1 if rev else 0
+    out, cut, omc = [], len(rev) + 1 if rev else 0, omc_dirs(repo)
     for raw in r.stdout.decode('utf-8', 'replace').split('\n'):
         parts = raw[cut:].split(':', 2) if raw and (not rev or raw.startswith(rev + ':')) else None
-        if parts and len(parts) == 3 and parts[1].isdigit() and not parts[0].startswith(own_dir(repo)):
+        if parts and len(parts) == 3 and parts[1].isdigit() and not parts[0].startswith(omc):
             out += [(parts[0], int(parts[1]), n) for _, n in decision_refs(parts[2])]
     return out
 
@@ -1392,7 +1401,7 @@ def main_lines_refs(refs, branch):
 
 def base_refs(repo, base):
     """(path, 1-based line, id) of every reference to a decision (decision_refs) in every tracked text file at base,
-    but this tool's own folder (own_dir): one `git grep`."""
+    but omc's shipped folders (omc_dirs): one `git grep`."""
     return _grep_refs(repo, [], base)
 
 

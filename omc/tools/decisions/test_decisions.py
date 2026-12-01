@@ -1250,6 +1250,44 @@ class ConfigTest(unittest.TestCase):
                 r = self.run_tool(*verb)
                 self.assertEqual((r.returncode, r.stdout, r.stderr), (0, '', ''), (verb, gone))
 
+    def test_omc_s_shipped_folders_hold_no_references(self):
+        """A project that installed omc: omc/ committed on the base (origin/main), the tool run from its own
+        omc/tools/decisions/. The decision ids of omc's shipped skills, tools and tests (`decision 42`) are examples,
+        never the project's references: check passes and renumber validates its base, on the base and once the branch
+        adds more of them (an omc update); a reference anywhere else, omc/bin/, omc/tools-extra/ and a top-level
+        skills/ included, is still read."""
+        import shutil
+        shutil.copytree(os.path.dirname(HERE), os.path.join(self.repo.work, 'omc', 'tools'),
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        example = 'Then the report names `decision 42: Every incident carries a photo`.\n'
+        for rel in ('omc/skills/pose-questions/SKILL.md', 'omc/pipeline/design/SKILL.md',
+                    'omc/terminals/check/SKILL.md', 'omc/tools/test_omc_x.py'):
+            self.repo.write(rel, example)
+        self.repo.write('docs/decision-log.md', LOG_HEAD)
+        self.repo.git('add', '-A')
+        self.repo.git('commit', '-q', '-m', 'omc installed, and the log')
+        self.configure()  # commits the config and moves origin/main to HEAD: the shipped files are on the base
+        self.assertIn('omc/skills/pose-questions/SKILL.md',
+                      self.repo.git('ls-tree', '-r', '--name-only', 'origin/main'))
+        tool = [sys.executable, '-I', os.path.join(self.repo.work, 'omc', 'tools', 'decisions', 'decisions.py')]
+
+        def run(*args):
+            return subprocess.run([*tool, *args], cwd=self.repo.work, env=self.repo.env, capture_output=True, text=True)
+        for when in ('on the base', 'added on the branch'):
+            r = run('renumber')
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, '0 entries renumbered\n', ''), when)
+            r = run('check')
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, 'OK\n', ''), when)
+            if when == 'on the base':
+                self.repo.commit('omc/skills/review-decisions/SKILL.md', example, 'an omc update on the branch')
+        for rel in ('omc/bin/notes', 'omc/tools-extra/x.md', 'skills/x.md'):
+            self.repo.commit(rel, 'The gate follows decision 7.\n', "the project's own reference")
+        r = run('check')
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(r.stdout.splitlines(), [
+            f"PROBLEM: {rel}:1: dangling-decision: decision 7, which neither the log nor main's log ever held"
+            for rel in ('omc/bin/notes', 'omc/tools-extra/x.md', 'skills/x.md')])
+
     def test_no_log_with_protected_is_refused(self):
         self.configure(protected=('docs/design/**/*.md',))
         r = self.run_tool('check')

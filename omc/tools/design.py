@@ -22,7 +22,7 @@ Then the launch as omc's: on macOS the fish title hook's conf.d copy is reconcil
 `OMC_PROVIDER=claude` (the slug's `claude -p` gets the first only); then the process becomes the interactive shell of
 `$SHELL`'s basename (fish, zsh, bash, else sh, `shells.py`) in the worktree, titled `<branch>` (inside herdr its tab
 labelled `<slug>` first, `herdr.name_tab`, a failure a `[warn]`), its herdr exit report
-the origin, which runs `claude -n <slug> [--model <orchestrator-model>] '/brainstorm .cache/omc/brief.md'`, under
+the origin, which runs `claude -n <slug> [--model <orchestrator-model>] '/omc2:brainstorm .cache/omc/brief.md'`, under
 `direnv exec .` when `direnv version` runs. A first argument `--origin=<dir>` (the `design` recipe's
 `invocation_directory()`, handed on through `_design-start`; else `$PWD`) is taken off before the brief's.
 `--deferred <ids>` (a later branch picking up rulings left deferred on the base, `just omc todos`) takes the
@@ -51,7 +51,7 @@ from launch import (  # noqa: E402,F401 (re-exported: design.<name> as before th
     gitnexus_steps, has_direnv, launch_env, lock, pull, reconcile_fish, say, step)
 
 BRIEF = os.path.join('.cache', 'omc', 'brief.md')
-SESSION = '/brainstorm .cache/omc/brief.md'
+SESSION = '/omc2:brainstorm .cache/omc/brief.md'
 KEBAB = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 DEFERRED_IDS = re.compile(r'^\d+(,\d+)*$')
 NOTHING = 'nothing to start: `just design <brief-or-text>`, a brief ({briefs}<name>.md) or a sentence'
@@ -144,7 +144,7 @@ def worktree(primary, branch, base):
 
 
 def startup(slug, model, direnv):
-    """The launch shell's startup argv: `claude -n <slug> [--model <model>] '/brainstorm .cache/omc/brief.md'`,
+    """The launch shell's startup argv: `claude -n <slug> [--model <model>] '/omc2:brainstorm .cache/omc/brief.md'`,
     under `direnv exec .` when [direnv] (omc's `providers/claude.py:149-158`, `session.py:59-60`)."""
     return shells.startup_argv(session_name=slug, model=model, seed=SESSION, direnv=direnv)
 

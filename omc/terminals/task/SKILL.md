@@ -97,9 +97,9 @@ report names what waits for it. For an apply task the answer edits no page here:
 Every outcome leaves the tree clean but for the log and the question files: what this run wrote is committed before
 it ends, so that `check` after it runs on a clean tree. Each commit stages its paths by name, `git add -- <path>…`.
 
-- **`commits: new`**: one commit per step the task's text commits, its subject the one the task gives (else a subject
-  in the repository's style), its message ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. An
-  apply task's commit is the one its skill makes.
+- **`commits: new`**: one commit per step the task's text commits, its subject the one the task gives (else a subject in
+  the repository's style), its message ending with the attribution trailer the harness's instructions give (none when
+  they give none). An apply task's commit is the one its skill makes.
 - **`commits: amend`**: `git commit --amend --no-edit` into the branch's one commit.
 
 Then the commits of the task, oldest first:

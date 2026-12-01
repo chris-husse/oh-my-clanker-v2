@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The e2e `claude` shim of the stub-session scenarios (C1, C2), first on PATH as /opt/shims/claude.
+#   claude -p <prompt>   the slug call: prints $SHIM_SLUG, else add-json-flag-to-report, and exits 0
+#   claude <anything>    the session: appends one JSON line {"argv": [...], "cwd": ..., "env": {"OMC_PROVIDER": ...}}
+#                        to $SHIM_LOG (default /tmp/shim-claude.log) and exits 0, starting nothing
+set -u
+if [ "${1-}" = -p ]; then
+    printf '%s\n' "${SHIM_SLUG:-add-json-flag-to-report}"
+    exit 0
+fi
+exec python3 -I -c '
+import json, os, sys
+line = {"argv": ["claude", *sys.argv[1:]], "cwd": os.getcwd(), "env": {"OMC_PROVIDER": os.environ.get("OMC_PROVIDER")}}
+with open(os.environ.get("SHIM_LOG") or "/tmp/shim-claude.log", "a", encoding="utf-8") as f:
+    f.write(json.dumps(line) + "\n")
+' "$@"

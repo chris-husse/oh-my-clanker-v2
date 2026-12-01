@@ -68,8 +68,11 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && f='<argument>'; case "$f" 
   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && MSG=$(cat <<'EOF'
   <the owner's one-line message>
   EOF
-  ) && git add -- '<questions><name>.md' && git commit -m "$MSG" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- '<questions><name>.md' && git show --stat --format='%h %s' HEAD)
+  ) && git add -- '<questions><name>.md' && git commit -m "$MSG" -m "<trailer>" -- '<questions><name>.md' && git show --stat --format='%h %s' HEAD)
   ```
+
+  `<trailer>` is the attribution trailer the harness's instructions give; with none, the commit drops its
+  `-m "<trailer>"`.
 
   No: stop.
 - `OK`: go on.
@@ -114,7 +117,7 @@ their open questions) and note whether it exists yet, and note the log's last id
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just decisions list | tail -1)
 ```
 
-Each question goes through `/answer-doubt` (`.claude/skills/answer-doubt/SKILL.md`), followed by reading it, with this
+Each question goes through `/answer-doubt` (`omc/skills/answer-doubt/SKILL.md`), followed by reading it, with this
 input (its step 1):
 
 - **The question**, in one or two sentences, in the owner's words where the unit has them.

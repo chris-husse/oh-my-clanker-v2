@@ -28,12 +28,13 @@ and never overwrites a mark that is there, so the mark is the oldest merge-base 
 the JSON's `old_base` is the same value. `just omc impact` prints it; `just omc impact --done` is the orchestrator's,
 once that reading is handled, never this terminal's.
 
-**Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a
-command printed (`<old base>`, `<new base>`, a path) is written out in the next one. A commit stages its paths by
-name, `git add -- <path>…`, and its message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-Every `git rebase --continue` runs as `GIT_EDITOR=true git rebase --continue`, so that it never waits in an editor.
-`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
-in each command; `origin/<base>` is its remote branch.
+**Shell.** Variables do not survive between commands: run each in the root given, `(cd <root> && …)`; a value a command
+printed (`<old base>`, `<new base>`, a path) is written out in the next one. A commit stages its paths by name, `git add
+-- <path>…`, and its message ends with the attribution trailer the harness's instructions give (none when they give
+none). `<trailer>` is that trailer; with none, the commit drops its `-m "<trailer>"`. Every `git rebase --continue` runs
+as `GIT_EDITOR=true git rebase --continue`, so that it never waits in an editor. `<base>` is `base` of
+`omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out in each command;
+`origin/<base>` is its remote branch.
 
 ## 1. A rebase already paused
 
@@ -132,8 +133,8 @@ Then what they changed:
 The log step's paths are the lines `<tree before>` did not hold (the log, and each file whose references `renumber`
 rewrote), by name. None: no commit. Otherwise:
 
-- `squash: no`: one commit, `git add -- <path>… && git commit -m "Decisions renumbered after the rebase" -m
-  "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <path>…`.
+- `squash: no`: one commit, `git add -- <path>… && git commit -m "Decisions renumbered after the rebase"
+  -m "<trailer>" -- <path>…`.
 - `squash: yes`: amended into the one commit, `git add -- <path>… && git commit --amend --no-edit -- <path>…`.
 
 A line `<tree before>` held already is not this terminal's: it stays out of the commit and is neither committed nor

@@ -28,7 +28,7 @@ Where this project's truth lives. Read in this order; an earlier source wins whe
 Each entry the project leaves empty is skipped. Not part of the map: the screenshots (`paths.screenshots`), the question
 files (`paths.questions`), the specs and plans (`paths.specs`, `paths.plans`).
 
-Code: it follows the documents and never leads; `omc/` holds the pipeline and its tools, `.claude/skills/` the skills.
+Code: it follows the documents and never leads; `omc/` holds the pipeline, its skills and its tools.
 
 The map says where to look; it does not replace what the tree says.
 

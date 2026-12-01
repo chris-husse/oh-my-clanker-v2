@@ -360,6 +360,17 @@ class DormantTest(unittest.TestCase):
         finally:
             repo.cleanup()
 
+    def test_every_reader_of_the_output_names_the_dormant_silence(self):
+        """The texts that wait for `OK` say what the dormant check prints (nothing, exit 0, green): a project without a
+        decision log would otherwise never see its `OK` (the design phase took the silence as green on its own, live,
+        task 25; /implement's skip test would never hold)."""
+        root = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+        for rel in ('omc/tools/decisions/FORMAT.md', 'omc/pipeline/design/SKILL.md', 'omc/pipeline/implement/SKILL.md',
+                    'omc/pipeline/audit/SKILL.md'):
+            with open(os.path.join(root, rel), encoding='utf-8') as f:
+                text = ' '.join(f.read().split())
+            self.assertIn(integrity.DORMANT, text, rel)
+
 
 if __name__ == '__main__':
     unittest.main()

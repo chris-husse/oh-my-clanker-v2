@@ -1,7 +1,6 @@
 """`just omc lint`: lint checks names, not the flow. It reads
 every omc/pipeline/*/SKILL.md and omc/terminals/*/SKILL.md and reports a name that does not exist: a terminal after
-a `▣`, a verb or sub-verb of `just omc`, a recipe of the justfile or of a file it imports, a skill, a step id; a pipeline skill without its
-link in .claude/skills/ (Claude only), and a gate terminal (`config.GATES`) without its own; a terminal that speaks to the owner, runs an orchestrator or holds no
+a `▣`, a verb or sub-verb of `just omc`, a recipe of the justfile or of a file it imports, a skill (of omc/pipeline, omc/skills or a gate terminal), a step id; a terminal that speaks to the owner, runs an orchestrator or holds no
 OUTCOME line (a search for the words, not a reading). Names are read only inside code spans and fenced blocks, but
 for the `▣` marks and the step headings; paths (`/tmp/x`), namespaced names (`superpowers:brainstorming`) and prose
 are not names.
@@ -137,14 +136,6 @@ def lint(root):
     def red(skill, line, kind, detail):
         problems.append(f'PROBLEM: {skill.rel}:{line}: {kind}: {detail}')
 
-    def linked(skill):
-        """The skill's link, .claude/skills/<name> → omc/<kind>/<name>, or its problem."""
-        link = os.path.join(root, '.claude', 'skills', skill.name)
-        target = os.path.join(root, 'omc', skill.kind, skill.name)
-        if not os.path.islink(link) or os.path.realpath(link) != os.path.realpath(target):
-            red(skill, 1, 'link',
-                f'.claude/skills/{skill.name} is not a symbolic link to omc/{skill.kind}/{skill.name}')
-
     for skill in pipeline + terminals:
         if skill.lines is None:
             red(skill, 1, 'frontmatter', 'no SKILL.md in its directory')
@@ -172,8 +163,9 @@ def lint(root):
             if m:
                 name = m.group(1)
                 if not (os.path.isdir(os.path.join(root, 'omc', 'pipeline', name))
-                        or os.path.isdir(os.path.join(root, '.claude', 'skills', name))):
-                    red(skill, i, 'skill', f'`/{name}` names neither omc/pipeline/{name} nor .claude/skills/{name}')
+                        or os.path.isdir(os.path.join(root, 'omc', 'skills', name))
+                        or (name in config.GATES and os.path.isdir(os.path.join(root, 'omc', 'terminals', name)))):
+                    red(skill, i, 'skill', f'`/{name}` names no skill of omc/pipeline, omc/skills or the gates')
                 if skill.kind == 'terminals' and name in RUNS:
                     red(skill, i, 'runs', f'a terminal runs `/{name}`, an orchestrator')
             m = ENTRY.match(span)
@@ -187,8 +179,6 @@ def lint(root):
                         red(skill, i, 'owner', f'a terminal never speaks to the owner ("{words}")')
             if not any(OUTCOME in line for line in skill.lines):
                 red(skill, 1, 'outcome', f'no `{OUTCOME}…}}` line')
-            if skill.name in config.GATES:
-                linked(skill)
             continue
         seen = set()
         for i, sid in skill.steps():
@@ -199,5 +189,4 @@ def lint(root):
             for m in JUMP.finditer(line):
                 if m.group(1) not in seen:
                     red(skill, i, 'step', f'`{m.group(1)}` is no step of /{skill.name}')
-        linked(skill)
     return problems

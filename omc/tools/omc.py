@@ -7,7 +7,7 @@ Exit codes, the same for every verb: 0 yes / done, 1 no / none (one line on stdo
 own lines and codes (`ported`).
 
 `enter` is the marker of "Where a skill is": `.cache/omc/current` holds the name of the running pipeline skill;
-`enter --resume` is the Claude `SessionStart` hook on `compact` (.claude/settings.json)."""
+`enter --resume` is the Claude `SessionStart` hook on `compact` (the omc2 plugin's hooks/hooks.json)."""
 import argparse
 import json
 import os

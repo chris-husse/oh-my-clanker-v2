@@ -69,15 +69,15 @@ question file", "the record", "the plan", "in implementation"; no coined compres
 and run it in a subshell, `(cd "$ROOT" && …)`; a value a command printed (`<record>`, `<plan>`, `<merge-base>`, a path)
 is written out in the next one; so are the configured paths, read from `omc/config.yaml`: `<log>` is
 `paths.decision_log` (no log configured: `<log>` is dropped from the command, and a step about the log is skipped),
-`<questions>` is `paths.questions` (a folder, ending with `/`), `<shots>…` are the globs of
-`paths.screenshots` and `<baselines>…` those of `paths.baselines`, each glob written as a `':(glob)<glob>'` pathspec;
-`<verdicts>` is `<questions>shots/` (the shots' verdicts, `<verdicts><slug>.yaml`, `<slug>` the branch without
-`branch_prefix`) and `<screen-reviews>` is `<questions>screens/` (the owner's review rounds).
-The log is written only through `just decisions` and `/record-decision`. A commit stages its paths by name,
-`git add -- <path>…`, never `git add -A` or `git add .`; a new commit's message ends with
-`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
-in each command; `origin/<base>` is its remote branch.
+`<questions>` is `paths.questions` (a folder, ending with `/`), `<shots>…` are the globs of `paths.screenshots` and
+`<baselines>…` those of `paths.baselines`, each glob written as a `':(glob)<glob>'` pathspec; `<verdicts>` is
+`<questions>shots/` (the shots' verdicts, `<verdicts><slug>.yaml`, `<slug>` the branch without `branch_prefix`) and
+`<screen-reviews>` is `<questions>screens/` (the owner's review rounds). The log is written only through `just
+decisions` and `/record-decision`. A commit stages its paths by name, `git add -- <path>…`, never `git add -A` or `git
+add .`; a new commit's message ends with the attribution trailer the harness's instructions give (none when they give
+none). `<trailer>` is that trailer; with none, the commit drops its `-m "<trailer>"`. `<base>` is `base` of
+`omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out in each command;
+`origin/<base>` is its remote branch.
 
 **The record and the plan.** `<record>` is the path `just omc record` prints (the `*-design.md` of `paths.specs` the
 branch added and committed since the merge-base); more than one: the one with the branch's slug, else the owner says
@@ -98,8 +98,8 @@ clean tree, which a paused rebase would meet; once ▣ rebase is done and checke
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc record; just omc plan)
 ```
 
-✓ `just omc record` prints `<record>` (exit 0); `no record committed on this branch` (exit 1): stop, to the owner: "No
-design record is committed on this branch; run `/design` and `/implement` first." An `error:` (exit 2, no
+✓ `just omc record` prints `<record>` (exit 0); `no record committed on this branch` (exit 1): stop, to the owner,
+literally: "No design record is committed on this branch; run `/design` and `/implement` first." An `error:` (exit 2, no
 `origin/<base>`): to the owner, with the error. `just omc plan` prints `<plan>`. Then the step entered, or `rebase`
 item 5 when the entry runs again after a paused rebase (the impact reading, the check and `impact --done` come
 first, whatever step was entered).
@@ -143,7 +143,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git status --porcelain --u
 
    ```bash
    ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git rev-parse -q --verify refs/heads/<name> >/dev/null && echo taken || echo free)
-   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path>… && git commit -m "Set aside: <name>" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <path>… && git branch <name> && git reset --keep HEAD~1 && git status --porcelain)
+   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path>… && git commit -m "Set aside: <name>" -m "<trailer>" -- <path>… && git branch <name> && git reset --keep HEAD~1 && git status --porcelain)
    ```
 
    or leave the step for now, which stops `/audit` here until they have committed or discarded them.
@@ -410,8 +410,10 @@ The last line is `<merge-base>`.
      amended the same way; then ✓ `just omc shots accepted` (`accepted`; otherwise a hard stop) and on to `push`.
    - `failed`: to the owner, with its reason, who says whether it runs again.
 2. **The round** (`round <n>`, one more than the files of `<screen-reviews>` for this branch). The project's own review,
-   when it has one (`.claude/skills/review-screens/SKILL.md`), is read with the Read tool and followed in this session,
-   its form "From `/audit`" (not through the Skill tool, which may not start it): it shows the round's pairs its own way
+   when it has one (`.claude/skills/review-screens/SKILL.md`), is read now, in full, with the harness's file-reading
+   tool (the Read tool in Claude Code), the whole file, in consecutive parts if your tool truncates, never a search of
+   it; a shell command only where no such tool exists. It is followed in this session, its form "From `/audit`" (not through the
+   Skill tool, which may not start it): it shows the round's pairs its own way
    and tells this session when the owner is done; while they review, this session ends its turn and waits for their
    answer, never polling or ending what the review serves while they are quiet or between turns. Without one, the round
    is held in the conversation: every row of the yaml whose `review` is not `accepted`, the `unexpected` bucket first,
@@ -487,13 +489,15 @@ The last line is `<merge-base>`.
    It writes the PR description as the message of the one commit, with the changed shots and their verdicts from the
    yaml and the branch's deferred rulings, and deletes the brief (in `paths.briefs`) in it. `described` (`subject`):
    ✓ `git log -1 --format=%s` prints that subject; otherwise a hard stop. `failed`: to the owner.
-3. **✓ The decisions:** `just design-integrity-check`. `OK`: item 4. Red: its lines shown to the owner; a `disagreed` or
-   `questions` line (an entry not ruled, a question still open) sends the run to item 1, then this item again; any other
-   line, "`/review-decisions` inline", then this item again (`just design-integrity-check` once more), until `OK`; the
-   questions of item 4 then send the run where it has to go. Still red after a `/review-decisions` round that changed
-   nothing (the same lines, no new commit), or on a question the owner leaves open: to the owner, with the lines, and
-   `/audit` stops here; nothing is pushed. A `pre-push` hook may refuse the same push, but it is installed once per
-   clone and may be missing, and a refused push is a worse place to learn it.
+3. **✓ The decisions:** `just design-integrity-check`. Green, item 4: `OK`; with no decision log (none configured, or
+   its file not written yet) and no protected page it is dormant: it prints nothing and exits 0, which is green. Red:
+   its lines shown to the owner; a `disagreed` or `questions` line (an entry not ruled, a question still open) sends the
+   run to item 1, then this item again; any other line, "`/review-decisions` inline", then this item again
+   (`just design-integrity-check` once more), until green; the questions of item 4 then send the run where it has to
+   go. Still red after a `/review-decisions` round that changed nothing (the same lines, no new commit), or on a
+   question the owner leaves open: to the owner, with the lines, and `/audit` stops here; nothing is pushed. A
+   `pre-push` hook may refuse the same push, but it is installed once per clone and may be missing, and a refused push
+   is a worse place to learn it.
 4. **✓ Asked again**, every one, from the tree of this moment ("Why the back-links are safe"):
 
    ```bash

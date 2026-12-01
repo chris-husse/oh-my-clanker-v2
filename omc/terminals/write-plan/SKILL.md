@@ -5,7 +5,7 @@ description: "Write the implementation plan from the committed design record wit
 
 # write-plan
 
-A text of the `omc/` pipeline. It is followed inline, read with the Read tool, by the design phase's `plan` step (in the
+A text of the `omc/` pipeline. It is followed inline, read in full, by the design phase's `plan` step (in the
 session that hardened the record, on the orchestrator model, with the design's conversation) and by the implementation
 phase's `plan` step when the design phase did not write the plan; it may also run in a fresh subagent. Either way it
 speaks to no one: it writes the implementation plan from the committed design record with `superpowers:writing-plans`,
@@ -47,7 +47,8 @@ It prints one hash and no status line: the record is committed as it is. No hash
 
 ## 2. Write
 
-`superpowers:writing-plans`, with the record as its spec, and with these additions to it:
+`superpowers:writing-plans`, invoked through the Skill tool (a plan written from this file alone, the skill never called,
+is not it), with the record as its spec, and with these additions to it:
 
 - **The plan rule** decides the order. A plan written from a record with the section "Decisions and the pages they
   change" begins with these tasks, then the feature's own code: (1) one task per entry, in id order,
@@ -91,8 +92,11 @@ It prints one hash and no status line: the record is committed as it is. No hash
 ## 3. Commit
 
 ```bash
-(cd <root> && git add -- <plan> && git commit -m "Plan: <the record's title>, <k> tasks" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <plan> && git show --stat --format='%h %s' HEAD)
+(cd <root> && git add -- <plan> && git commit -m "Plan: <the record's title>, <k> tasks" -m "<trailer>" -- <plan> && git show --stat --format='%h %s' HEAD)
 ```
+
+`<trailer>` is the attribution trailer the harness's instructions give; with none, the commit drops its
+`-m "<trailer>"`.
 
 `<k>` is the number of `### Task <n>:` headings. Only the plan is staged, by name; any other changed path is left as it
 is.

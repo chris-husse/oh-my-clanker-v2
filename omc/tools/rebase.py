@@ -30,16 +30,24 @@ def _in_progress(root, names=PAUSED):
 
 
 def _squash(root, old):
-    """Folds the branch's commits over [old] into one `wip: squash of <branch>`; their count. Refused when there is
-    none; a failed commit puts the commits back as found (`git reset --soft <old tip>`), then is refused."""
+    """Folds the branch's commits over [old] into one `wip: squash of <branch>`, which ends with each
+    `Co-Authored-By:` trailer of the commits it folds, once, in their order (the description keeps the trailers of the
+    message it replaces); their count. Refused when there is none; a failed commit puts the commits back as found
+    (`git reset --soft <old tip>`), then is refused."""
     k = int(repo.output(root, 'rev-list', '--count', f'{old}..HEAD'))
     if k == 0:
         raise Refused(f'nothing to squash: the branch has no commit over the merge-base {old}')
     if k > 1:
         tip = repo.output(root, 'rev-parse', 'HEAD').strip()
         branch = repo.git(root, 'symbolic-ref', '-q', '--short', 'HEAD').stdout.strip() or 'HEAD'
+        trailers = repo.output(root, 'log', '--reverse', '--format=%(trailers:key=Co-Authored-By,valueonly,unfold)',
+                               f'{old}..{tip}')
+        kept = list(dict.fromkeys(line for line in trailers.splitlines() if line.strip()))
         repo.output(root, 'reset', '-q', '--soft', old)
-        commit = repo.git(root, 'commit', '-q', '-m', f'wip: squash of {branch}')
+        message = ['-m', f'wip: squash of {branch}']
+        if kept:
+            message += ['-m', '\n'.join(f'Co-Authored-By: {line}' for line in kept)]
+        commit = repo.git(root, 'commit', '-q', *message)
         if commit.returncode != 0:
             why = repo.why(commit, commit.stdout.strip() or None)
             back = repo.git(root, 'reset', '-q', '--soft', tip)
