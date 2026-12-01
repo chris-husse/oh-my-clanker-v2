@@ -161,5 +161,48 @@ class NameTabTest(unittest.TestCase):
                 self.assertFalse(herdr.name_tab(ctx, "x-y-z"))
 
 
+class TabLabelTest(unittest.TestCase):
+    """`tab_label`: `herdr tab get <HERDR_TAB_ID>` inside herdr, its JSON's `result.tab.label`; None otherwise."""
+
+    LABEL_JSON = '{"id":"cli:tab:get","result":{"tab":{"label":"my-tab","tab_id":"wT:t1"},"type":"tab_info"}}'
+
+    def ctx(self, env, rc=0, stdout=LABEL_JSON, raises=None):
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append((list(argv), kwargs.get("timeout")))
+            if raises:
+                raise raises
+            return subprocess.CompletedProcess(argv, rc, stdout, "")
+        return herdr.Ctx(env=env, home=Path("/nonexistent"), run_bounded=run), calls
+
+    def test_tab_label_reads_result_tab_label(self):
+        ctx, calls = self.ctx({"TERM_PROGRAM": "herdr", "HERDR_TAB_ID": "wT:t1"})
+        self.assertEqual(herdr.tab_label(ctx), "my-tab")
+        self.assertEqual(calls, [(["herdr", "tab", "get", "wT:t1"], 5)])
+
+    def test_tab_label_uses_herdr_bin_path(self):
+        ctx, calls = self.ctx({"TERM_PROGRAM": "herdr", "HERDR_TAB_ID": "wT:t1", "HERDR_BIN_PATH": "/x/herdr"})
+        herdr.tab_label(ctx)
+        self.assertEqual(calls[0][0][0], "/x/herdr")
+
+    def test_tab_label_none_outside_herdr(self):
+        for env in ({}, {"TERM_PROGRAM": "herdr"}):
+            with self.subTest(env=env):
+                ctx, calls = self.ctx(env)
+                self.assertIsNone(herdr.tab_label(ctx))
+                self.assertEqual(calls, [])
+
+    def test_tab_label_none_on_failure(self):
+        env = {"TERM_PROGRAM": "herdr", "HERDR_TAB_ID": "wT:t1"}
+        cases = ({"rc": 1}, {"stdout": "not json"}, {"stdout": '{"result":{}}'}, {"stdout": '[1]'},
+                 {"stdout": '{"result":{"tab":{"label":3}}}'},
+                 {"raises": TimeoutError("slow")}, {"raises": OSError("no herdr")})
+        for kwargs in cases:
+            with self.subTest(**kwargs):
+                ctx, _ = self.ctx(env, **kwargs)
+                self.assertIsNone(herdr.tab_label(ctx))
+
+
 if __name__ == "__main__":
     unittest.main()

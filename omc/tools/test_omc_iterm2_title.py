@@ -13,7 +13,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I leaves the script's directory off the path
-from iterm2_title import TargetNotFound, main, release_title, set_title  # noqa: E402
+from iterm2_title import TargetNotFound, get_title_variable, main, release_title, set_title  # noqa: E402
 from terminals import worker_argv  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -125,6 +125,13 @@ class Iterm2TitleTest(unittest.TestCase):
         self.assertEqual(worker_argv("abc", title="feature/x"), [*base, "--", "feature/x"])
         self.assertEqual(worker_argv("abc", release=True), [*base, "--release"])
         self.assertEqual(worker_argv("abc", title="-weird"), [*base, "--", "-weird"])
+        self.assertEqual(worker_argv("abc", get=True), [*base, "--get"])
+        with self.assertRaises(ValueError):
+            worker_argv("abc", title="t", get=True)
+        with self.assertRaises(ValueError):
+            worker_argv("abc", release=True, get=True)
+        with self.assertRaises(ValueError):
+            worker_argv("abc")
 
     def test_main_swallows_sdk_errors_with_the_fixed_stderr_line(self):
         fake = types.ModuleType("iterm2")
@@ -140,8 +147,9 @@ class Iterm2TitleTest(unittest.TestCase):
                 contextlib.redirect_stderr(err):
             self.assertEqual(main(["--session-id", "38B11221-B7E1-4F36-8A3B-50D549172632", "--", "t"]), 1)
             self.assertEqual(main(["--session-id", "38B11221-B7E1-4F36-8A3B-50D549172632", "--release"]), 1)
+            self.assertEqual(main(["--session-id", "38B11221-B7E1-4F36-8A3B-50D549172632", "--get"]), 1)
         self.assertEqual(out.getvalue(), "")
-        self.assertEqual(err.getvalue(), "omc: iTerm2 title update failed\nomc: iTerm2 title update failed\n")
+        self.assertEqual(err.getvalue(), "omc: iTerm2 title update failed\n" * 3)
         self.assertNotIn("SECRET", err.getvalue())
 
     def test_main_requires_exactly_one_of_release_or_title(self):
@@ -149,7 +157,66 @@ class Iterm2TitleTest(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(["--session-id", "abc"]), 2)
             self.assertEqual(main(["--session-id", "abc", "--release", "--", "title"]), 2)
+            self.assertEqual(main(["--session-id", "abc", "--get", "--release"]), 2)
+            self.assertEqual(main(["--session-id", "abc", "--get", "--", "title"]), 2)
         self.assertEqual(out.getvalue(), "")
+
+    def test_get_reads_the_omc_title_variable(self):
+        names = []
+
+        class Tab:
+            async def async_get_variable(self, name):
+                names.append(name)
+                return "feature/x"
+
+        class App:
+            def get_session_by_id(self, identity):
+                return object()
+
+            def get_window_and_tab_for_session(self, session):
+                return object(), Tab()
+
+        class SDK:
+            async def async_get_app(self, connection):
+                return App()
+
+        self.assertEqual(asyncio.run(get_title_variable(object(), "sid", SDK())), "feature/x")
+        self.assertEqual(names, ["user.omc_title"])
+
+    def _fake_iterm2(self, value):
+        fake = types.ModuleType("iterm2")
+
+        class Tab:
+            async def async_get_variable(self, name):
+                return value
+
+        class App:
+            def get_session_by_id(self, identity):
+                return object()
+
+            def get_window_and_tab_for_session(self, session):
+                return object(), Tab()
+
+        async def async_get_app(connection):
+            return App()
+
+        class Connection:
+            @staticmethod
+            async def async_create():
+                return object()
+
+        fake.Connection = Connection
+        fake.async_get_app = async_get_app
+        return fake
+
+    def test_main_get_prints_the_value(self):
+        for value, expected in (("feature/x", "feature/x\n"), (None, ""), ("", "")):
+            with self.subTest(value=value):
+                out = io.StringIO()
+                with mock.patch.dict(sys.modules, {"iterm2": self._fake_iterm2(value)}), \
+                        contextlib.redirect_stdout(out):
+                    self.assertEqual(main(["--session-id", "abc", "--get"]), 0)
+                self.assertEqual(out.getvalue(), expected)
 
 
 if __name__ == "__main__":
