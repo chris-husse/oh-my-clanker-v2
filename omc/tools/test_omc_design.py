@@ -33,6 +33,7 @@ from omc_fixtures import FakeGitNexus, Repo  # noqa: E402
 TOOL = os.path.join(HERE, 'design.py')
 OMC_JUST = os.path.join(os.path.dirname(HERE), 'omc.just')  # the recipe tests' real recipes
 SESSION = '/omc2:brainstorm .cache/omc/brief.md'
+PLUGINS = json.dumps([{'id': 'omc2@oh-my-clanker-v2', 'version': '2.0.4', 'scope': 'user', 'enabled': True}])
 LAUNCH_VARS = ('CLAUDE_CODE_DISABLE_TERMINAL_TITLE', 'OMC_SLUG', 'OMC_PROVIDER')
 # design.py run with sys.platform set first (the reconcile is macOS only): argv[1] the platform, the rest the tool's
 ON_PLATFORM = ('import sys; sys.path.insert(0, {here!r}); import design; sys.platform = sys.argv[1]; '
@@ -59,11 +60,15 @@ if not os.path.isdir(path):
 print(json.dumps({{'path': path}}))
 '''
 
-# Claude Code, faked: `claude -p <prompt>` prints the next answer of FAKE_SLUGS (comma-separated; a counter file
+# Claude Code, faked: `claude plugin list --json` prints FAKE_PLUGINS (default: omc2 installed and enabled) and exits
+# FAKE_PLUGINS_EXIT (default 0); `claude -p <prompt>` prints the next answer of FAKE_SLUGS (comma-separated; a counter file
 # keeps the place), logs the prompt to prompts.log and the launch's variables it got to slug-env.log; any other call
 # logs its argv and cwd to claude.log
 FAKE_CLAUDE = '''#!{python}
 import json, os, sys
+if sys.argv[1:] == ['plugin', 'list', '--json']:
+    print(os.environ.get('FAKE_PLUGINS', {plugins!r}))
+    sys.exit(int(os.environ.get('FAKE_PLUGINS_EXIT', '0')))
 if sys.argv[1:2] == ['-p']:
     with open({prompts!r}, 'a', encoding='utf-8') as f:
         f.write(json.dumps(sys.argv[2]) + '\\n')
@@ -133,7 +138,8 @@ class DesignCase(unittest.TestCase):
         for name, text in (('wt', FAKE_WT.format(python=sys.executable, log=self.wt_log, trees=self.trees)),
                            ('claude', FAKE_CLAUDE.format(python=sys.executable, log=self.claude_log,
                                                          prompts=self.prompts, counter=self.counter,
-                                                         slug_env=self.slug_env, launch_vars=LAUNCH_VARS)),
+                                                         slug_env=self.slug_env, launch_vars=LAUNCH_VARS,
+                                                         plugins=PLUGINS)),
                            ('direnv', FAKE_DIRENV.format(python=sys.executable, code=127))):
             write_exe(os.path.join(self.bin_dir, name), text)
         for name in ('fish', 'zsh', 'bash', 'sh'):
@@ -309,17 +315,17 @@ class DesignTest(DesignCase):
         r = self.design('tasks/location-tracker-device-tests.md')
         self.assertStarted(r, 'feature/location-tracker-device-tests', 'the brief\n')
         lines = self.steps(r)
-        starts = ['→ primary:', '→ slug:', '→ lock:', '→ primary: pulling origin/main', '→ worktree:', '→ lock: released',
+        starts = ['→ primary:', '→ claude: the omc2@oh-my-clanker-v2 plugin', '→ slug:', '→ lock:', '→ primary: pulling origin/main', '→ worktree:', '→ lock: released',
                   '→ GitNexus: checking the build', '→ GitNexus: refreshing the index',  # outside the start's lock
                   '→ notifications: .claude/settings.local.json', f'→ session: starting fish on claude "{SESSION}"']
         if sys.platform == 'darwin':  # the fish title hook is reconciled on macOS only, after the slug
-            starts.insert(2, '→ fish title hook: reconciling')
+            starts.insert(3, '→ fish title hook: reconciling')
         self.assertEqual(len(lines), len(starts), r.stderr)
         for line, start in zip(lines, starts):
             self.assertTrue(line.startswith(start), (start, r.stderr))
         for line in lines[:-1]:
             self.assertTrue(line.endswith('[ok]'), r.stderr)
-        self.assertEqual(lines[1], '→ slug: location-tracker-device-tests [ok]')
+        self.assertEqual(lines[2], '→ slug: location-tracker-device-tests [ok]')
         self.assertNotIn('GitNexus is stale', r.stderr)
 
     def test_a_failed_gitnexus_step_does_not_stop_the_start(self):
@@ -358,6 +364,31 @@ class DesignTest(DesignCase):
         self.assertIsNone(self.read(self.wt_log))
         self.assertIsNone(self.read(self.shell_log))
         self.assertFalse(os.path.exists(self.lock), 'the lock file was written')
+
+    # ------------------------------------------------------------------------------------------------ the omc2 plugin
+    def test_no_omc2_plugin_is_refused_before_anything_is_written(self):
+        other = json.dumps([{'id': 'omc@oh-my-clanker', 'version': '0.1.50', 'enabled': True}])
+        r = self.design('add a weekly payout report', slugs='add-weekly-payout-report', env={'FAKE_PLUGINS': other})
+        self.assertNothingWritten(r, 'the omc2@oh-my-clanker-v2 plugin is not installed in Claude')
+        self.assertIn('just install', r.stderr)
+        self.assertIsNone(self.read(self.prompts))  # no slug asked either
+
+    def test_a_disabled_omc2_plugin_is_refused(self):
+        off = json.dumps([{'id': 'omc2@oh-my-clanker-v2', 'version': '2.0.4', 'enabled': False}])
+        r = self.design('add a weekly payout report', slugs='add-weekly-payout-report', env={'FAKE_PLUGINS': off})
+        self.assertNothingWritten(r, 'the omc2@oh-my-clanker-v2 plugin is disabled in Claude')
+
+    def test_an_omc2_plugin_that_does_not_load_is_refused(self):
+        broken = json.dumps([{'id': 'omc2@oh-my-clanker-v2', 'enabled': True, 'errors': ['bad manifest']}])
+        r = self.design('add a weekly payout report', slugs='add-weekly-payout-report', env={'FAKE_PLUGINS': broken})
+        self.assertNothingWritten(r, 'the omc2@oh-my-clanker-v2 plugin does not load in Claude: bad manifest')
+
+    def test_a_failed_plugin_listing_is_refused(self):
+        for env, why in (({'FAKE_PLUGINS_EXIT': '1'}, 'claude plugin list exited 1'),
+                         ({'FAKE_PLUGINS': 'not json'}, 'claude plugin list --json printed no JSON')):
+            with self.subTest(why=why):
+                r = self.design('add a weekly payout report', slugs='add-weekly-payout-report', env=env)
+                self.assertNothingWritten(r, why)
 
     def test_an_off_base_primary_is_refused(self):
         self.repo.git('checkout', '-q', '-b', 'feature/other')

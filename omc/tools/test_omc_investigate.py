@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)  # python -I leaves the script's directory off the path
 import config  # noqa: E402
 import investigate  # noqa: E402
 from omc_fixtures import FakeGitNexus, Repo  # noqa: E402
-from test_omc_design import FAKE_CLAUDE, FAKE_DIRENV, FAKE_SHELL, FAKE_WT, write_exe  # noqa: E402
+from test_omc_design import PLUGINS, FAKE_CLAUDE, FAKE_DIRENV, FAKE_SHELL, FAKE_WT, write_exe  # noqa: E402
 
 TOOL = os.path.join(HERE, 'investigate.py')
 OMC_JUST = os.path.join(os.path.dirname(HERE), 'omc.just')  # the recipe tests' real recipes
@@ -57,7 +57,8 @@ class InvestigateCase(unittest.TestCase):
                                                  trees=os.path.join(tmp, 'trees'))),
                            ('claude', FAKE_CLAUDE.format(python=sys.executable, log=self.claude_log,
                                                          prompts=self.prompts, counter=self.counter,
-                                                         slug_env=self.slug_env, launch_vars=LAUNCH_VARS)),
+                                                         slug_env=self.slug_env, launch_vars=LAUNCH_VARS,
+                                                         plugins=PLUGINS)),
                            ('direnv', FAKE_DIRENV.format(python=sys.executable, code=127))):
             write_exe(os.path.join(self.bin_dir, name), text)
         for name in ('fish', 'zsh', 'bash', 'sh'):
@@ -160,6 +161,15 @@ class InvestigateTest(InvestigateCase):
         r = self.investigate(TEXT)
         self.assertRefused(r)
         self.assertIn('investigation-context.uat.md', r.stderr.strip().splitlines()[-1])
+
+    def test_no_omc2_plugin_is_refused_before_the_lock(self):
+        other = json.dumps([{'id': 'omc@oh-my-clanker', 'version': '0.1.50', 'enabled': True}])
+        r = self.investigate(TEXT, env={'FAKE_PLUGINS': other})
+        self.assertRefused(r, 'the omc2@oh-my-clanker-v2 plugin is not installed in Claude')
+        self.assertFalse(os.path.exists(self.lock), 'the lock file was written')
+        self.assertIsNone(self.read(self.prompts))
+        self.assertIsNone(self.read(self.shell_log))
+        self.assertEqual(self.folders(), [])
 
     def test_an_off_base_primary_is_refused(self):
         self.repo.git('checkout', '-q', '-b', 'feature/other')
@@ -265,11 +275,11 @@ class InvestigateTest(InvestigateCase):
     def test_the_step_lines(self):
         r = self.investigate(TEXT)
         self.assertStarted(r)
-        starts = ['→ hook:', '→ lock:', '→ primary: pulling origin/main', '→ lock: released', '→ slug:',
+        starts = ['→ hook:', '→ claude: the omc2@oh-my-clanker-v2 plugin', '→ lock:', '→ primary: pulling origin/main', '→ lock: released', '→ slug:',
                   '→ GitNexus: checking the build', '→ GitNexus: refreshing the index', '→ folder:',
                   '→ session: starting fish on claude']
         if sys.platform == 'darwin':
-            starts.insert(1, '→ fish title hook: reconciling')
+            starts.insert(2, '→ fish title hook: reconciling')
         lines = self.steps(r)
         self.assertEqual(len(lines), len(starts), r.stderr)
         for line, start in zip(lines, starts):
