@@ -3,17 +3,20 @@ Ctrl+C (SIGINT), SIGTERM, SIGHUP or a normal end. The recipe in `omc/omc.just` r
 `python -I omc/tools/tab_title.py -- <text>`, the text one argv element.
 
 Per terminal (herdr is checked before `detect_terminal`, so a herdr inside iTerm2 never pins iTerm2's tab):
-- herdr (`TERM_PROGRAM=herdr` with `HERDR_TAB_ID`): the tab's label is read (`herdr.tab_label`), the tab renamed to
-  <text> and the pane's title set with OSC 0; at the end the label read is given back (`herdr.name_tab`), the pane's
-  title left to the shell's next prompt.
+- herdr (`TERM_PROGRAM=herdr` with `HERDR_WORKSPACE_ID`): the workspace's label, the folder line of the Spaces sidebar,
+  is read (`herdr.workspace_label`), the workspace renamed to <text> (`herdr.name_workspace`) and the pane's title set
+  with OSC 0; at the end the label read is given back (a rename too: herdr has no way to hand the label back to its
+  folder default), the pane's title left to the shell's next prompt. The branch line under it is herdr's own, from
+  git; no herdr command sets it, so it stays.
 - iTerm2: the pin (`user.omc_title`) is read through the worker's `--get`, <text> pinned (`Iterm2Terminal.set_title`,
   its OSC 0 fallback kept); at the end the earlier pin is pinned again, or the tab released when there was none,
   through `title.run_title_set` / `run_title_release` (a failed write leaves their failure marker, so the fish hook
   pins the branch again at the next prompt).
 - elsewhere: OSC 0; nothing is sent at the end (the shell's next prompt puts its own title back).
 
-While it waits it prints one line, `tab title '<text>' — Ctrl+C to restore`. A restore step that cannot be done (the
-label or pin was not read, the write failed) prints one `omc: tab-title:` stderr line and leaves the title as it is.
+While it waits it prints one line, `tab title '<text>' — Ctrl+C to restore`. A herdr rename to <text> that fails prints
+one `omc: tab-title:` stderr line and the wait goes on. A restore step that cannot be done (the label or pin was not
+read, the write failed) prints one `omc: tab-title:` stderr line and leaves the title as it is.
 Exit 0 after a restore (failed restore steps included); 2 on a refused text (empty, or a Unicode `Cc` character),
 nothing changed. A second signal during the restore is ignored. The standard library only."""
 from __future__ import annotations
@@ -57,7 +60,7 @@ def _warn(text: str) -> None:
 
 
 def _kind(ctx: Ctx) -> str:
-    if ctx.env.get("TERM_PROGRAM") == "herdr" and ctx.env.get("HERDR_TAB_ID"):
+    if ctx.env.get("TERM_PROGRAM") == "herdr" and ctx.env.get("HERDR_WORKSPACE_ID"):
         return "herdr"
     return detect_terminal(ctx.env).name
 
@@ -66,7 +69,7 @@ def capture(ctx: Ctx) -> Saved:
     """Read what will be restored."""
     kind = _kind(ctx)
     if kind == "herdr":
-        return Saved(kind="herdr", label=herdr.tab_label(ctx))
+        return Saved(kind="herdr", label=herdr.workspace_label(ctx))
     if kind == "iterm2":
         session_id = iterm2_session_id(ctx.env)
         if session_id is None:
@@ -84,7 +87,8 @@ def capture(ctx: Ctx) -> Saved:
 
 def set_title(ctx: Ctx, saved: Saved, title: str) -> None:
     if saved.kind == "herdr":
-        herdr.name_tab(ctx, title)
+        if herdr.name_workspace(ctx, title) is not True:
+            _warn("the herdr workspace was not renamed: `herdr workspace rename` failed")
         OscTerminal().set_title(ctx, title)
     elif saved.kind == "iterm2":
         Iterm2Terminal().set_title(ctx, title)
@@ -95,9 +99,9 @@ def set_title(ctx: Ctx, saved: Saved, title: str) -> None:
 def restore(ctx: Ctx, saved: Saved) -> None:
     if saved.kind == "herdr":
         if saved.label is None:
-            _warn("the herdr tab's label was not restored: it could not be read")
-        elif herdr.name_tab(ctx, saved.label) is not True:
-            _warn("the herdr tab's label was not restored: the rename failed")
+            _warn("the herdr workspace's label was not restored: it could not be read")
+        elif herdr.name_workspace(ctx, saved.label) is not True:
+            _warn("the herdr workspace's label was not restored: the rename failed")
     elif saved.kind == "iterm2":
         if not saved.pin_read or saved.session_id is None:
             _warn("the iTerm2 tab's title was not restored: its pin could not be read")

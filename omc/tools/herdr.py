@@ -2,7 +2,9 @@
 
 Builds host-less OSC 7 sequences so herdr can show folder/branch in its sidebar. `name_tab` labels the pane's tab
 (`herdr tab rename $HERDR_TAB_ID <label>`, `just design` naming it after the slug where it sets the title);
-`tab_label` reads it back (`herdr tab get`, for `just tab-title` to restore); outside herdr both do nothing. Run as
+`name_workspace` labels the pane's workspace, the folder line of herdr's Spaces sidebar (`herdr workspace rename
+$HERDR_WORKSPACE_ID <label>`), and `workspace_label` reads it back (`herdr workspace get`), both for `just tab-title`;
+outside herdr all three do nothing. Run as
 the project's SessionStart hook,
 `python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py"`
 with the hook's JSON on stdin (omc's `omc internal herdr-cwd`): always silent, exit 0, but an extra argument (the
@@ -101,18 +103,33 @@ def name_tab(ctx: Ctx, label: str) -> bool | None:
     return proc.returncode == 0
 
 
-def tab_label(ctx: Ctx) -> str | None:
-    """The pane's tab label: `<$HERDR_BIN_PATH or herdr> tab get <$HERDR_TAB_ID>`, 5 s at most, the JSON's
-    `result.tab.label`. None outside herdr (the test of `name_tab`), on a non-zero exit, on `OSError`/`TimeoutError`,
-    on bad JSON or a missing or non-string label; never raising."""
-    tab = ctx.env.get("HERDR_TAB_ID")
-    if ctx.env.get("TERM_PROGRAM") != "herdr" or not tab:
+def name_workspace(ctx: Ctx, label: str) -> bool | None:
+    """Labels the pane's workspace [label], the folder line of the Spaces sidebar:
+    `<$HERDR_BIN_PATH or herdr> workspace rename <$HERDR_WORKSPACE_ID> <label>`, 5 s at most. None outside herdr
+    (`TERM_PROGRAM` not `herdr`, or no `HERDR_WORKSPACE_ID`), nothing run; else whether it exited 0, never raising."""
+    workspace = ctx.env.get("HERDR_WORKSPACE_ID")
+    if ctx.env.get("TERM_PROGRAM") != "herdr" or not workspace:
+        return None
+    argv = [ctx.env.get("HERDR_BIN_PATH") or "herdr", "workspace", "rename", workspace, label]
+    try:
+        proc = ctx.run_bounded(argv, timeout=5)
+    except (OSError, TimeoutError):
+        return False
+    return proc.returncode == 0
+
+
+def workspace_label(ctx: Ctx) -> str | None:
+    """The pane's workspace label: `<$HERDR_BIN_PATH or herdr> workspace get <$HERDR_WORKSPACE_ID>`, 5 s at most, the
+    JSON's `result.workspace.label`. None outside herdr (the test of `name_workspace`), on a non-zero exit, on
+    `OSError`/`TimeoutError`, on bad JSON or a missing or non-string label; never raising."""
+    workspace = ctx.env.get("HERDR_WORKSPACE_ID")
+    if ctx.env.get("TERM_PROGRAM") != "herdr" or not workspace:
         return None
     try:
-        proc = ctx.run_bounded([ctx.env.get("HERDR_BIN_PATH") or "herdr", "tab", "get", tab], timeout=5)
+        proc = ctx.run_bounded([ctx.env.get("HERDR_BIN_PATH") or "herdr", "workspace", "get", workspace], timeout=5)
         if proc.returncode != 0:
             return None
-        label = json.loads(proc.stdout)["result"]["tab"]["label"]
+        label = json.loads(proc.stdout)["result"]["workspace"]["label"]
     except (OSError, TimeoutError, ValueError, KeyError, TypeError):
         return None
     return label if isinstance(label, str) else None

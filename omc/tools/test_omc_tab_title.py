@@ -1,6 +1,6 @@
 """Tests of omc/tools/tab_title.py, `just tab-title <text>`: the title held per terminal (herdr's label and OSC 0,
 iTerm2's pin, OSC 0 elsewhere), the previous one given back on a signal or a normal end. `run_bounded` is a fake that
-logs each argv and answers by it (`herdr tab get`, `herdr tab rename`, the iTerm2 worker's `--get` and its writes);
+logs each argv and answers by it (`herdr workspace get`, `herdr workspace rename`, the iTerm2 worker's `--get` and its writes);
 `wait` raises the tool's `_Stop`, or sends the process a real SIGINT. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --project omc --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_tab_title.py"""
 import contextlib
@@ -24,9 +24,9 @@ import tab_title  # noqa: E402
 from toolctx import Ctx  # noqa: E402
 
 SID = "w0t1p0:12345678-1234-1234-1234-123456789abc"
-HERDR_ENV = {"TERM_PROGRAM": "herdr", "HERDR_TAB_ID": "wT:t1"}
+HERDR_ENV = {"TERM_PROGRAM": "herdr", "HERDR_WORKSPACE_ID": "wT"}
 ITERM_ENV = {"TERM_PROGRAM": "iTerm.app", "ITERM_SESSION_ID": SID}
-LABEL_JSON = '{"id":"cli:tab:get","result":{"tab":{"label":"%s","tab_id":"wT:t1"},"type":"tab_info"}}'
+LABEL_JSON = '{"id":"cli:workspace:get","result":{"type":"workspace_info","workspace":{"label":"%s","workspace_id":"wT"}}}'
 LINE = "tab title 'Hello' — Ctrl+C to restore\n"
 
 
@@ -37,11 +37,13 @@ def _is_worker(argv):
 class Harness:
     """A Ctx with a fake `run_bounded`, the calls it saw, and the captured stdout and stderr of one run."""
 
-    def __init__(self, env, *, label="old", get_rc=0, get_stdout="", fail_tail=None, tmp):
-        """`label=None`: `herdr tab get` exits 1. `fail_tail`: a worker write with that tail exits 1."""
+    def __init__(self, env, *, label="old", rename_rc=0, get_rc=0, get_stdout="", fail_tail=None, tmp):
+        """`label=None`: `herdr workspace get` exits 1. `rename_rc`: what `herdr workspace rename` exits with.
+        `fail_tail`: a worker write with that tail exits 1."""
         self.calls = []
         self.fail_tail = fail_tail
         self.label = label
+        self.rename_rc = rename_rc
         self.get_rc = get_rc
         self.get_stdout = get_stdout
         self.ctx = Ctx(env=env, home=Path(tmp), run_bounded=self.run)
@@ -59,12 +61,12 @@ class Harness:
             if self.fail_tail is not None and argv[argv.index("--session-id") + 2:] == self.fail_tail:
                 return subprocess.CompletedProcess(argv, 1, "", "")
             return subprocess.CompletedProcess(argv, 0, "", "")
-        if argv[1:3] == ["tab", "get"]:
+        if argv[1:3] == ["workspace", "get"]:
             if self.label is None:
                 return subprocess.CompletedProcess(argv, 1, "", "boom")
             return subprocess.CompletedProcess(argv, 0, LABEL_JSON % self.label, "")
-        if argv[1:3] == ["tab", "rename"]:
-            return subprocess.CompletedProcess(argv, 0, "", "")
+        if argv[1:3] == ["workspace", "rename"]:
+            return subprocess.CompletedProcess(argv, self.rename_rc, "", "")
         raise AssertionError(f"unexpected argv {argv}")
 
     def stop(self):
@@ -102,9 +104,9 @@ class TabTitleTest(unittest.TestCase):
         h = self.harness(dict(HERDR_ENV))
         self.assertEqual(h.go(), 0)
         self.assertEqual(h.calls, [
-            ["herdr", "tab", "get", "wT:t1"],
-            ["herdr", "tab", "rename", "wT:t1", "Hello"],
-            ["herdr", "tab", "rename", "wT:t1", "old"],
+            ["herdr", "workspace", "get", "wT"],
+            ["herdr", "workspace", "rename", "wT", "Hello"],
+            ["herdr", "workspace", "rename", "wT", "old"],
         ])
         self.assertEqual(h.seen_at_wait, h.calls[:2])
         self.assertTrue(h.stdout.getvalue().startswith("\033]0;Hello\007"))
@@ -114,16 +116,31 @@ class TabTitleTest(unittest.TestCase):
     def test_herdr_unreadable_label_is_left_with_one_line(self):
         h = self.harness(dict(HERDR_ENV), label=None)
         self.assertEqual(h.go(), 0)
-        renames = [c for c in h.calls if c[1:3] == ["tab", "rename"]]
-        self.assertEqual(renames, [["herdr", "tab", "rename", "wT:t1", "Hello"]])
+        renames = [c for c in h.calls if c[1:3] == ["workspace", "rename"]]
+        self.assertEqual(renames, [["herdr", "workspace", "rename", "wT", "Hello"]])
         self.assertEqual(len(h.err_lines()), 1, h.stderr.getvalue())
+
+    def test_herdr_failed_rename_says_so_and_still_waits(self):
+        h = self.harness(dict(HERDR_ENV), rename_rc=1)
+        self.assertEqual(h.go(), 0)
+        self.assertIsNotNone(h.seen_at_wait)
+        self.assertTrue(h.stdout.getvalue().endswith(LINE))
+        ours = [line for line in h.err_lines() if line.startswith("omc: tab-title:")]
+        self.assertEqual(len(ours), 2, h.stderr.getvalue())  # the rename to Hello, then the restore
+        self.assertIn("not renamed", ours[0])
+
+    def test_herdr_tab_without_workspace_id_is_osc_only(self):
+        h = self.harness({"TERM_PROGRAM": "herdr", "HERDR_TAB_ID": "wT:t1"})
+        self.assertEqual(h.go(), 0)
+        self.assertEqual(h.calls, [])
+        self.assertTrue(h.stdout.getvalue().startswith("\033]0;Hello\007"))
 
     def test_herdr_inside_iterm2_never_runs_the_worker(self):
         h = self.harness({**HERDR_ENV, "LC_TERMINAL": "iTerm2", "ITERM_SESSION_ID": SID})
         self.assertEqual(h.go(), 0)
         self.assertEqual(h.worker_calls(), [])
         self.assertTrue(h.stdout.getvalue().startswith("\033]0;Hello\007"))
-        self.assertEqual(h.calls[-1], ["herdr", "tab", "rename", "wT:t1", "old"])
+        self.assertEqual(h.calls[-1], ["herdr", "workspace", "rename", "wT", "old"])
 
     def test_iterm2_restores_the_previous_pin(self):
         h = self.harness(dict(ITERM_ENV), get_stdout="feature/x\n")
@@ -199,14 +216,14 @@ class TabTitleTest(unittest.TestCase):
         before = signal.getsignal(signal.SIGINT)
         h = self.harness(dict(HERDR_ENV))
         self.assertEqual(h.go(wait=lambda: os.kill(os.getpid(), signal.SIGINT)), 0)
-        self.assertEqual(h.calls[-1], ["herdr", "tab", "rename", "wT:t1", "old"])
+        self.assertEqual(h.calls[-1], ["herdr", "workspace", "rename", "wT", "old"])
         self.assertIs(signal.getsignal(signal.SIGINT), before)
         for sig in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(sig=sig):
                 before = signal.getsignal(sig)
                 h = self.harness(dict(HERDR_ENV))
                 self.assertEqual(h.go(wait=lambda: os.kill(os.getpid(), sig)), 0)
-                self.assertEqual(h.calls[-1], ["herdr", "tab", "rename", "wT:t1", "old"])
+                self.assertEqual(h.calls[-1], ["herdr", "workspace", "rename", "wT", "old"])
                 self.assertIs(signal.getsignal(sig), before)
 
     def test_signals_blocked_during_restore(self):
@@ -228,7 +245,7 @@ class TabTitleTest(unittest.TestCase):
     def test_normal_end_of_wait_restores(self):
         h = self.harness(dict(HERDR_ENV))
         self.assertEqual(h.go(wait=lambda: None), 0)
-        self.assertEqual(h.calls[-1], ["herdr", "tab", "rename", "wT:t1", "old"])
+        self.assertEqual(h.calls[-1], ["herdr", "workspace", "rename", "wT", "old"])
 
     def test_text_starting_with_dash_is_a_title(self):
         seen = []
@@ -242,7 +259,7 @@ class RecipeTest(unittest.TestCase):
     """`just tab-title` through the real recipe, `just` and `uv` in the chain, in its own session and process group."""
 
     def _start(self, text):
-        env = {k: v for k, v in os.environ.items() if k not in ("TERM_PROGRAM", "LC_TERMINAL", "ITERM_SESSION_ID", "HERDR_TAB_ID")}
+        env = {k: v for k, v in os.environ.items() if k not in ("TERM_PROGRAM", "LC_TERMINAL", "ITERM_SESSION_ID", "HERDR_TAB_ID", "HERDR_WORKSPACE_ID")}
         return subprocess.Popen(
             ["just", "--justfile", os.path.join(ROOT, "justfile"), "tab-title", text],
             cwd=ROOT, env=env, start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
