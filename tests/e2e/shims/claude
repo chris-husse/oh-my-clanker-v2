@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # The e2e `claude` shim of the stub-session scenarios (C1, C2), first on PATH as /opt/shims/claude.
 #   claude -p <prompt>   the slug call: prints $SHIM_SLUG, else add-json-flag-to-report, and exits 0
+#   claude plugin …      the real claude (next on PATH after /opt/shims): design and investigate check the omc2 plugin
 #   claude <anything>    the session: appends one JSON line {"argv": [...], "cwd": ..., "env": {"OMC_PROVIDER": ...}}
 #                        to $SHIM_LOG (default /tmp/shim-claude.log) and exits 0, starting nothing
 set -u
+if [ "${1-}" = plugin ]; then
+    PATH=${PATH//\/opt\/shims:/} exec claude "$@"
+fi
 if [ "${1-}" = -p ]; then
     printf '%s\n' "${SHIM_SLUG:-add-json-flag-to-report}"
     exit 0

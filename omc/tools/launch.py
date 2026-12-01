@@ -1,11 +1,12 @@
 """The launch pieces `just design` (design.py) and `just investigate` (investigate.py) share: the step lines on stderr
-(`→ <what> … [ok]`, `[warn] <why>` or `[failed] <why>`), the primary checkout's check and pull, the start's lock
+(`→ <what> … [ok]`, `[warn] <why>` or `[failed] <why>`), the primary checkout's check and pull, the check that Claude has the omc2 plugin, the start's lock
 (`.cache/omc/design.lock` of the primary, which both commands wait in line on), the slug asked of `claude -p`, the
 GitNexus install and refresh under their own lock, the launch environment, the macOS fish hook's reconcile, and the
 tail of a start: the herdr tab named, the `→ session: …` line, then the process becomes the interactive shell of
 `$SHELL`'s basename (`shells.py`) in the given directory, titled as asked. The standard library and pyyaml
 (config.py); every refusal is `Refused` (exit 2, `error: <why>`, the caller's)."""
 import fcntl
+import json
 import os
 import re
 import subprocess
@@ -30,6 +31,7 @@ Refused = config.Refused  # exit 2, `error: <why>`
 LOCK = os.path.join('.cache', 'omc', 'design.lock')
 GITNEXUS_LOCK = os.path.join('.cache', 'omc', 'gitnexus.lock')  # the refresh's, outside the start's
 PROVIDER = 'claude'
+PLUGIN = 'omc2@oh-my-clanker-v2'  # install/machinery.py's REF: the plugin serving the seeded skills
 TITLE_OFF = {'CLAUDE_CODE_DISABLE_TERMINAL_TITLE': '1'}  # omc's claude provider's `title_env`
 SLUG_FORM = re.compile(r'^[a-z0-9]+(-[a-z0-9]+){2,5}$')  # three to six words
 PROMPT = ('Reply with only a git branch slug for this piece of work: kebab-case, three to six lowercase ASCII words or '
@@ -47,6 +49,36 @@ def ask_claude(prompt):
         lines = r.stderr.strip().splitlines()
         raise Refused(f'claude -p exited {r.returncode}' + (f': {lines[-1]}' if lines else ''))
     return r.stdout
+
+
+def check_plugin(env=None):
+    """Refused unless `claude plugin list --json` lists PLUGIN installed, enabled and loading without errors: every
+    session either command starts is seeded with one of its skills (`/omc2:brainstorm`, `/omc2:investigate`), which
+    Claude without it answers with `Unknown command`. A listing that fails or is not JSON is refused too, the check
+    unanswered."""
+    fix = 'run `just install <this project>` from your oh-my-clanker v2 checkout, then start again'
+    try:
+        r = subprocess.run(('claude', 'plugin', 'list', '--json'), stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, env={**(os.environ if env is None else env), **TITLE_OFF}, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused(f'cannot list Claude\'s plugins: {getattr(e, "strerror", None) or e}') from None
+    if r.returncode != 0:
+        lines = r.stderr.strip().splitlines()
+        raise Refused(f'claude plugin list exited {r.returncode}' + (f': {lines[-1]}' if lines else ''))
+    try:
+        listed = json.loads(r.stdout)
+    except ValueError:
+        raise Refused(f'claude plugin list --json printed no JSON: {r.stdout.strip()[:200]!r}') from None
+    entry = next((p for p in listed if isinstance(p, dict) and p.get('id') == PLUGIN), None) \
+        if isinstance(listed, list) else None
+    if entry is None:
+        raise Refused(f'the {PLUGIN} plugin is not installed in Claude, so the session would not find its skill: '
+                      + fix)
+    if entry.get('enabled') is False:
+        raise Refused(f'the {PLUGIN} plugin is disabled in Claude: `claude plugin enable {PLUGIN}`, or ' + fix)
+    if entry.get('errors'):
+        raise Refused(f'the {PLUGIN} plugin does not load in Claude: '
+                      + '; '.join(str(e) for e in entry['errors']) + ': ' + fix)
 
 
 def ask_slug(text, ask):

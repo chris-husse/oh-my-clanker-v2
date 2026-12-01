@@ -1,7 +1,8 @@
 """`just investigate <text…>`: a prod investigation of the text, in the primary checkout, one step line each on stderr
 (`→ <what> … [ok]`, `[warn] <why>` or `[failed] <why>`). Always prod: the seed is `/omc2:investigate prod <text>`. First the
 hook: the primary's `omc/hook/investigation/investigation-context.prod.md` (the project's own, never shipped), else
-refused before anything else, naming it and the `investigation-context.*.md` files there are. On macOS the fish title
+refused before anything else, naming it and the `investigation-context.*.md` files there are; then Claude must list the
+`omc2` plugin (the seed's skill) installed, enabled and loading, else refused. On macOS the fish title
 hook's conf.d copy is reconciled (a failure a `[warn]`). Then under `just design`'s start lock
 (`.cache/omc/design.lock`), held only around it: the primary checked (on `<base>`, no tracked changes, not diverged
 from `origin/<base>`, else refused) and pulled (`git fetch` and `git merge --ff-only`, normally a no-op after the
@@ -86,6 +87,8 @@ def main(argv=None):
         primary = gitnexus.primary_root('.')
         with step(f'hook: {HOOK_DIR}/{HOOK.format(env=ENV)}', quick=True):
             check_hook(primary)
+        with step(f'claude: the {launch.PLUGIN} plugin', quick=True):
+            launch.check_plugin()  # the session's seed is its skill: refused before anything is written
         cfg = config.load(repo.root())
         if sys.platform == 'darwin':
             reconcile_fish()

@@ -2,7 +2,8 @@
 GitNexus, the worktree, the session, one step line each on stderr (`→ <what> … [ok]`, `[warn] <why>` or
 `[failed] <why>`). The primary checkout (the one `git rev-parse --git-common-dir` belongs to) must be on `<base>`, with
 no tracked changes and not diverged from `origin/<base>`, or the start is refused before anything is written. The slug
-is made outside the lock: a brief (an existing `*.md` file, `<name>.md` of `paths.briefs`) gives its name; free text gives one
+is made outside the lock, after the check that Claude lists the `omc2` plugin (the seed's skill) installed, enabled and
+loading, refused otherwise: a brief (an existing `*.md` file, `<name>.md` of `paths.briefs`) gives its name; free text gives one
 `claude -p` call, its answer checked (kebab-case, three to six words) and asked once more, then refused. A second
 start waits in line on the primary's `.cache/omc/design.lock` and never fails. The pull is the `design` recipe's, in
 its shell before any Python: this process is already the pulled `design.py`, run from the primary's pulled justfile
@@ -29,7 +30,7 @@ the origin, which runs `claude -n <slug> [--model <orchestrator-model>] '/omc2:b
 brief from the deferred entries of `origin/<base>`'s log (`# Deferred rulings <ids>`, then each entry's title, Context
 and Decision; an id unknown there or not deferred, or no log configured, is refused before the lock), its slug asked of `claude -p` as for
 free text; then the start goes on as with a brief. The pieces `just investigate` shares (the check, the pull, the lock,
-the slug's `claude -p`, GitNexus, the environment, the launch tail) are launch.py's, imported here. The standard library
+the slug's `claude -p`, the omc2 plugin's check, GitNexus, the environment, the launch tail) are launch.py's, imported here. The standard library
 and pyyaml (config.py), through the justfile's `uv run`; exit 2 with `error: <why>` on every refusal."""
 import json
 import os
@@ -162,6 +163,8 @@ def main(argv=None):
         primary = gitnexus.primary_root('.')
         with step(f'primary: on {cfg.base}, clean, not diverged', quick=True):
             check_primary(primary, cfg.base)
+        with step(f'claude: the {launch.PLUGIN} plugin', quick=True):
+            launch.check_plugin()  # the session's seed is its skill: refused before anything is written
         ids = deferred_ids(args)
         if ids is not None:
             with step(f'deferred: decisions {", ".join(str(n) for n in ids)} of origin/{cfg.base}', quick=True):
