@@ -1,9 +1,10 @@
 """herdr sidebar cwd reports, and the tab's label.
 
 Builds host-less OSC 7 sequences so herdr can show folder/branch in its sidebar. `name_tab` labels the pane's tab
-(`herdr tab rename $HERDR_TAB_ID <label>`, `just design` naming it after the slug where it sets the title); outside
-herdr it does nothing. Run as the project's SessionStart
-hook, `python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py"`
+(`herdr tab rename $HERDR_TAB_ID <label>`, `just design` naming it after the slug where it sets the title);
+`tab_label` reads it back (`herdr tab get`, for `just tab-title` to restore); outside herdr both do nothing. Run as
+the project's SessionStart hook,
+`python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py"`
 with the hook's JSON on stdin (omc's `omc internal herdr-cwd`): always silent, exit 0, but an extra argument (the
 usage line, exit 2). Ported from omc 0.1.54's `src/omc/herdr.py`, its entry rewritten. The standard library only."""
 from __future__ import annotations
@@ -98,6 +99,23 @@ def name_tab(ctx: Ctx, label: str) -> bool | None:
     except (OSError, TimeoutError):
         return False
     return proc.returncode == 0
+
+
+def tab_label(ctx: Ctx) -> str | None:
+    """The pane's tab label: `<$HERDR_BIN_PATH or herdr> tab get <$HERDR_TAB_ID>`, 5 s at most, the JSON's
+    `result.tab.label`. None outside herdr (the test of `name_tab`), on a non-zero exit, on `OSError`/`TimeoutError`,
+    on bad JSON or a missing or non-string label; never raising."""
+    tab = ctx.env.get("HERDR_TAB_ID")
+    if ctx.env.get("TERM_PROGRAM") != "herdr" or not tab:
+        return None
+    try:
+        proc = ctx.run_bounded([ctx.env.get("HERDR_BIN_PATH") or "herdr", "tab", "get", tab], timeout=5)
+        if proc.returncode != 0:
+            return None
+        label = json.loads(proc.stdout)["result"]["tab"]["label"]
+    except (OSError, TimeoutError, ValueError, KeyError, TypeError):
+        return None
+    return label if isinstance(label, str) else None
 
 
 def main(argv: list[str] | None = None) -> int:

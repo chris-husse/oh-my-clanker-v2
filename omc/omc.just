@@ -9,6 +9,12 @@ omc_py := "UV_PROJECT_ENVIRONMENT=" + quote(justfile_directory() / ".cache/venv"
 @omc *ARGS:
     {{omc_py}} omc/tools/omc.py "$@"
 
+# Hold this tab's title at TEXT while it runs (herdr: the tab's label and the pane's title; iTerm2: the pinned title; elsewhere OSC 0); Ctrl+C, SIGTERM or SIGHUP gives the previous title back (herdr's label, iTerm2's earlier pin or its default; elsewhere the shell's next prompt)
+[no-exit-message]
+[positional-arguments]
+@tab-title TEXT:
+    {{omc_py}} omc/tools/tab_title.py -- "$1"
+
 # Start a piece of work: a brief (under paths.briefs), a sentence, or --deferred <ids> (the brief made of those deferred entries of the origin's base log), from any checkout; first, in this shell before any Python, the primary checkout pulled (fetch and fast-forward of origin/<base>, when it is on <base> with no tracked changes; any failure left to design.py), a lone brief path made absolute, then the primary's pulled justfile runs _design-start, so the pulled recipe, uv.lock and design.py run: refused unless the primary checkout is on the base branch, clean and not diverged from its origin; the slug, then in line behind another start: the pull again (a move a [warn]), the worktree <branch prefix><slug> from the origin's base (entered again when the branch exists); out of the line, GitNexus installed and its index refreshed (left to another start refreshing it; neither stops the start); then the interactive shell in it, which runs `claude … /brainstorm`; base and branch prefix from omc/config.yaml; one line per step on stderr
 [no-exit-message]
 [positional-arguments]

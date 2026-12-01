@@ -1,10 +1,12 @@
-"""Short-lived iTerm2 Python API worker for an explicitly identified session. Ported from omc 0.1.54's `src/omc/iterm2_title.py`: the same behavior and bytes, the module
-path rewritten (its argv, `worker_argv`, is built in terminals.py, which title.py shares). `iterm2` is the one
-package of the port that is not standard library (`pyproject.toml`, macOS only): the worker runs through the project's
-`uv` interpreter in its own process, so a missing package is one more failure, which falls back to OSC 0.
+"""Short-lived iTerm2 Python API worker for an explicitly identified session. Ported from omc 0.1.54's
+`src/omc/iterm2_title.py`: the same behavior and bytes, the module path rewritten (its argv, `worker_argv`, is built
+in terminals.py, which title.py shares). `iterm2` is the one package of the port that is not standard library
+(`pyproject.toml`, macOS only): the worker runs through the project's `uv` interpreter in its own process, so a
+missing package is one more failure, which falls back to OSC 0.
 
-argv: --session-id <id> (--release | -- <title>). Stdout is never used; SDK errors are
-swallowed into one fixed stderr line because they may carry authorization secrets.
+argv: --session-id <id> (--release | --get | -- <title>). Stdout carries only `--get`'s value (the tab's
+`user.omc_title`, nothing when unset or empty); SDK errors are swallowed into one fixed stderr line because they may
+carry authorization secrets.
 """
 from __future__ import annotations
 
@@ -12,7 +14,7 @@ import argparse
 import asyncio
 import sys
 
-USAGE = "usage: omc/tools/iterm2_title.py --session-id ID (--release | -- TITLE)"
+USAGE = "usage: omc/tools/iterm2_title.py --session-id ID (--release | --get | -- TITLE)"
 
 
 class TargetNotFound(Exception):
@@ -47,30 +49,41 @@ async def release_title(connection: object, session_id: str, sdk: object) -> Non
     await tab.async_set_variable("user.omc_title", None)
 
 
-async def _run(session_id: str, title: str | None, release: bool) -> None:
+async def get_title_variable(connection: object, session_id: str, sdk: object) -> str | None:
+    tab = await _target_tab(connection, session_id, sdk)
+    return await tab.async_get_variable("user.omc_title")
+
+
+async def _run(session_id: str, title: str | None, release: bool, get: bool = False) -> str | None:
     import iterm2  # lazy: macOS-only dependency, isolated from other terminals
 
     connection = await iterm2.Connection.async_create()
+    if get:
+        return await get_title_variable(connection, session_id, iterm2)
     if release:
         await release_title(connection, session_id, iterm2)
     else:
         await set_title(connection, session_id, title, iterm2)
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Set or release an explicit iTerm2 tab title")
+    parser = argparse.ArgumentParser(description="Set, release or read an explicit iTerm2 tab title")
     parser.add_argument("--session-id", required=True)
     parser.add_argument("--release", action="store_true")
+    parser.add_argument("--get", action="store_true")
     parser.add_argument("title", nargs="?")
     args = parser.parse_args(argv)
-    if args.release == (args.title is not None):
+    if [args.release, args.get, args.title is not None].count(True) != 1:
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        asyncio.run(_run(args.session_id, args.title, args.release))
+        value = asyncio.run(_run(args.session_id, args.title, args.release, args.get))
     except Exception:  # noqa: BLE001 - SDK errors may contain authorization secrets
         print("omc: iTerm2 title update failed", file=sys.stderr)
         return 1
+    if isinstance(value, str) and value:
+        print(value)
     return 0
 
 

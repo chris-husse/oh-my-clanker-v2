@@ -18,15 +18,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
 
-def worker_argv(session_id: str, *, title: str | None = None, release: bool = False) -> list[str]:
+def worker_argv(session_id: str, *, title: str | None = None, release: bool = False, get: bool = False) -> list[str]:
     """The iTerm2 API worker's argv: `omc/tools/iterm2_title.py` in the uv project omc/, under the checkout's venv,
-    from any directory."""
+    from any directory. Exactly one of a title, `release` or `get` (reads the tab's pinned title)."""
+    if [title is not None, release, get].count(True) != 1:
+        raise ValueError("worker_argv needs exactly one of a title, release=True or get=True")
     argv = ["env", f"UV_PROJECT_ENVIRONMENT={ROOT}/.cache/venv", "uv", "run", "--frozen", "--project",
             os.path.join(ROOT, "omc"), "python", "-I", os.path.join(HERE, "iterm2_title.py"), "--session-id", session_id]
     if release:
         return [*argv, "--release"]
-    if title is None:
-        raise ValueError("worker_argv needs a title or release=True")
+    if get:
+        return [*argv, "--get"]
     return [*argv, "--", title]
 
 
