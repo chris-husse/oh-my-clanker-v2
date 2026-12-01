@@ -9,7 +9,7 @@ omc_py := "UV_PROJECT_ENVIRONMENT=" + quote(justfile_directory() / ".cache/venv"
 @omc *ARGS:
     {{omc_py}} omc/tools/omc.py "$@"
 
-# Hold this tab's title at TEXT while it runs (herdr: the tab's label and the pane's title; iTerm2: the pinned title; elsewhere OSC 0); Ctrl+C, SIGTERM or SIGHUP gives the previous title back (herdr's label, iTerm2's earlier pin or its default; elsewhere the shell's next prompt)
+# Hold this tab's title at TEXT while it runs (herdr: the workspace's label, the sidebar's folder line, and the pane's title; iTerm2: the pinned title; elsewhere OSC 0); Ctrl+C, SIGTERM or SIGHUP gives the previous title back (herdr's workspace label, iTerm2's earlier pin or its default; elsewhere the shell's next prompt)
 [no-exit-message]
 [positional-arguments]
 @tab-title TEXT:
