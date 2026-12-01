@@ -1,6 +1,6 @@
 ---
 name: oh-my-clanker
-description: "Finish an omc install or resolve an omc update in this project, right after `just install <project>` of oh-my-clanker (which launches `claude /oh-my-clanker`): fresh, write the gates in omc/bin/, fill omc/config.yaml, add the pipeline section to AGENTS.md; update, resolve the merge's conflicts and kept files by intent and refresh that section; then verify and offer one commit. /oh-my-clanker <step-id> enters at that step."
+description: "Finish an omc install or resolve an omc update in this project, right after `just install <project>` of oh-my-clanker v2 (which launches `claude /omc2:oh-my-clanker`): fresh, write the gates in omc/bin/, fill omc/config.yaml, write the project's own instructions in omc/AGENTS.md; update, resolve the merge's conflicts and kept files by intent; then verify and offer one commit. /oh-my-clanker <step-id> enters at that step."
 disable-model-invocation: true
 ---
 
@@ -8,11 +8,14 @@ disable-model-invocation: true
 
 The owner's conversation that finishes what `just install <project>` of oh-my-clanker started. The installer has
 already: copied `omc/` from oh-my-clanker's committed tree (a fresh install) or three-way merged it (an update, the
-base the commit the old `omc/VERSION` named), written `omc/VERSION`, linked the skills into `.claude/skills/`,
-appended `import 'omc/omc.just'` to the justfile, merged omc's SessionStart hooks into `.claude/settings.json` and
-made git ignore `.cache/`. This skill never redoes any of that; `state` only verifies it. What is left is the
-project's definition: its gates (`omc/bin/`), its values in `omc/config.yaml`, the pipeline section of its
-`AGENTS.md`, and on an update the merge's conflicts and kept files.
+base the commit the old `omc/VERSION` named), written `omc/VERSION`, seeded `omc/AGENTS.md` when it was missing,
+appended `import 'omc/omc.just'` to the justfile and made git ignore `.cache/`. Beyond the project it has registered
+omc2's machinery on this machine: the `omc2` plugin that serves the skills (this is why `/omc2:<skill>` exists here) and
+the omc2 section of the global instructions of Claude and Codex, which tells agents to read `omc/AGENTS.md` and to
+disregard the repository's root `AGENTS.md` and `CLAUDE.md`. Nothing of that lives in the project's `.claude/` or
+`AGENTS.md`. This skill never redoes any of that; `state` only verifies it. What is left is the project's definition:
+its gates (`omc/bin/`), its values in `omc/config.yaml`, its own instructions in `omc/AGENTS.md`, and on an update the
+merge's conflicts and kept files.
 
 **Where you are.** There is no run file. Started again, after a compaction or in a fresh session, the skill begins at
 `state`, and every step that is done skips itself on what the repository shows, never on what the session remembers.
@@ -36,13 +39,15 @@ written out in the next one.
 **The installer's output.** On an update `just install` printed one line per file it could not settle: `CONFLICT
 <path>` (written with diff3 markers, its three sides labelled `project`, `omc <base7>` and `omc <new7>`), `CONFLICT
 <path> (cannot be merged; the project's copy is left)` (a binary file) and `KEPT <path> (<why>)` (a file deleted on
-one side and changed on the other, left as the project has it, or a skill link the project deleted); and
-`REMOVED .claude/skills/<name> (omc no longer ships it)` for each link to a skill omc dropped. On a fresh install over
+one side and changed on the other, left as the project has it). On a fresh install over
 an `omc/` the project already had (no `omc/VERSION`), it printed `REPLACED <path>` for each file of it that omc's copy
-overwrote with other contents. This session does not see that output, so the installer also writes it to
-`.cache/omc/install-report` (overwritten each run): `mode: fresh` or `mode: update`, `from: <base sha, or ->`,
-`to: <the new sha>`, `v2: <the absolute path of the oh-my-clanker checkout that installed>`, one line each, then every
-`CONFLICT`, `KEPT`, `REMOVED` and `REPLACED` line exactly as printed.
+overwrote with other contents. Either way it printed `REMOVED <what>` for each skill link (`.claude/skills/<name>`)
+and SessionStart hook (`.claude/settings.json`) an earlier install had written into the project, which the omc2
+plugin serves now: nothing to settle, only part of the install's diff. This session does not see that output, so the
+installer also writes it to `.cache/omc/install-report` (overwritten each run): `mode: fresh` or `mode: update`,
+`from: <base sha, or ->`, `to: <the new sha>`, `v2: <the absolute path of the oh-my-clanker checkout that installed>`,
+one line each, then every `CONFLICT`, `KEPT`, `REPLACED`, `REMOVED`, `SECTION`, `PLUGIN` and `SKIPPED` line exactly
+as printed (and a `FAILED` line when a machinery step failed).
 **The report** is that file when its `to:` is the sha `omc/VERSION` holds; it is read first, and its lines are the
 conflict and kept list. Below, `<base>` is its `from:`, `<new>` its `to:` and `<v2>` its `v2:`. Only when it is
 missing (or its `to:` is another sha) do `conflicts` and `kept` fall back to finding them as they say.
@@ -60,11 +65,12 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && cat .cache/omc/install-rep
   `omc/VERSION`, the new commit the working tree's; the same sha in both is an update already committed, whose
   steps all skip).
 
-Then verify, without redoing: `.claude/skills/` holds the links to `omc/pipeline/*`, `omc/terminals/*` and
-`omc/skills/*` (`ls -l .claude/skills`), except a skill an update reported `KEPT .claude/skills/<name> (deleted
-here)`; the justfile has the line `import 'omc/omc.just'`; `.claude/settings.json` holds the SessionStart hooks that
-run `just omc enter --resume` and `omc/tools/herdr.py`; `git check-ignore -q .cache/x` exits 0. A missing piece is
-the installer's failure, and this skill writes none of them. Running `just install` again is refused while the
+Then verify, without redoing: the report holds a `SECTION` and a `PLUGIN` line for each harness the owner uses (a
+`SKIPPED` line names a harness that is not on the machine, and a `FAILED` line is the installer's own failure to
+report); `omc/AGENTS.md` exists; the justfile has the line `import 'omc/omc.just'`; `git check-ignore -q .cache/x`
+exits 0; and in Claude `claude plugin list --json` lists `omc2@oh-my-clanker-v2` enabled, without `errors`. A missing
+piece is the installer's failure, and this skill writes none of them. The project's `.claude/` and root `AGENTS.md`
+and `CLAUDE.md` are not part of the install: they are never created, edited or committed here. Running `just install` again is refused while the
 install is uncommitted (the tree is dirty). Ask the owner, naming the missing piece: stop here and report it as an
 installer bug, with the check that failed (recommended); or discard the uncommitted install and run it again: every
 path `git status --short` lists, named to them first (tracked ones `git restore --staged --worktree -- <path>…`,
@@ -86,7 +92,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git remote get-url origin;
 ```
 
 - **The superpowers plugin**: this session's skills list `superpowers:brainstorming`, `superpowers:writing-plans`
-  and `superpowers:test-driven-development`. Without them `/brainstorm`, the plan's writing and every build task
+  and `superpowers:test-driven-development`. Without them `/omc2:brainstorm`, the plan's writing and every build task
   fail at their first step. To get it: in Claude Code, `/plugin install superpowers@claude-plugins-official`
   (Anthropic's official marketplace; the plugin's README names its own marketplace too), then a new session.
 - **An `origin` remote holding `origin/<branch>`**: `just design` cuts the work from it, `just omc record` and
@@ -98,7 +104,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git remote get-url origin;
   (dart.dev/get-dart), `dart` on `PATH`. With `paths.protected` empty nothing needs it.
 
 A missing one never stops the install: name each to the owner, with what fails and how to get it, and go on; but
-until each is there, no step and no last message advises the pipeline (`just design`, `/brainstorm`): the last
+until each is there, no step and no last message advises the pipeline (`just design`, `/omc2:brainstorm`): the last
 message names what is still missing instead. Then on to `read` (fresh) or to `conflicts` (update).
 
 ## `read` — read the repository.
@@ -128,7 +134,10 @@ cd "$(dirname "$0")/../.."
 <the repository's commands, one per line>
 ```
 
-- `check`: the fast checks, lint and unit tests; it runs constantly, so nothing slow.
+- `check`: the fast checks, lint and unit tests; it runs constantly, so nothing slow. It runs the repository's whole
+  test command (`npm test`, `pytest`), never a subset of its test files: a test that fails today is the project's red,
+  reported by `verify`, not a reason to leave it out of the gate. This skill never deletes, skips or loosens a
+  project's test to make a gate green: a red project test is reported.
 - `build`: the build without tests.
 - `verify`: everything slow: the full tests, end-to-end tests when there are some.
 
@@ -143,9 +152,8 @@ names, a known flaky step or a special red worth noting (what it looks like, wha
 
 ## `config` — fill `omc/config.yaml` with the project's values.
 
-Skip when the mode is update (the merge kept the project's values), or the working tree's `AGENTS.md` holds the
-line `<!-- omc:begin -->` while HEAD's does not (`agents`, the step after this one, has run in this install; a
-marker HEAD already held comes from an earlier install and does not count). On a fresh install over an `omc/` the project had
+Skip when the mode is update (the merge kept the project's values), or `omc/config.yaml` differs from the shipped
+file (`git -C <v2> show <new>:omc/config.yaml`: this step has run in this install). On a fresh install over an `omc/` the project had
 (`REPLACED omc/config.yaml` in the report), HEAD's file holds the project's old values: show them
 (`git show HEAD:omc/config.yaml`), and for each key below the old value is the recommended option, put to the owner
 beside the one this step would derive.
@@ -190,27 +198,24 @@ too (recommended when one exists), or leaving that document unprotected.
 
 Show the owner the diff of `omc/config.yaml` (`git diff -- omc/config.yaml`); then on to `agents`.
 
-## `agents` — write or refresh the pipeline section of `AGENTS.md`.
+## `agents` — write the project's own instructions in `omc/AGENTS.md`.
 
-The section is `omc/skills/oh-my-clanker/agents-section.md`, whole, from its `<!-- omc:begin -->` line to its
-`<!-- omc:end -->` line.
+`omc/AGENTS.md` is the project's: the installer seeded it once with a starter text and never touches it again. In an omc2
+project agents read the omc2 section of the global instructions first (the pipeline, its rules, the skills: oh-my-clanker's,
+never the project's to edit) and then `omc/AGENTS.md`; the repository's root `AGENTS.md` and `CLAUDE.md` are
+disregarded. So what a colleague's agent needs to know about this project (its build and test commands, its layout, its
+conventions, what the root `AGENTS.md` says that still holds) is written here, or nowhere.
 
-Skip when `AGENTS.md` holds the markers and the text between them, the markers included, is the file's exactly.
+Skip when `omc/AGENTS.md` differs from the starter text (`omc/AGENTS.md` of the report's `v2:` checkout's installer,
+`STARTER` in `install/machinery.py`): the project wrote it already.
 
-- **Fresh, no markers yet.** Append the section to `AGENTS.md`, after a blank line (created when missing, with a first
-  line `# <the project's name>: project rules`). Then the import: when `CLAUDE.md` is missing and nothing else imports
-  `AGENTS.md`, write `CLAUDE.md` holding the line `@AGENTS.md`. When `CLAUDE.md` exists without `@AGENTS.md`, ask
-  the owner: add the line `@AGENTS.md` to the top of `CLAUDE.md` (recommended: Claude Code then reads the section), or
-  leave `CLAUDE.md` as it is. A section of `AGENTS.md` the project already has on the same subject (its own pipeline,
-  its own gates) is shown to the owner with what the two say differently, and they say which stays; the section is
-  never merged into it silently.
-- **Update, markers present.** The section was written from the previous `agents-section.md`, which HEAD holds:
-  `git show HEAD:omc/skills/oh-my-clanker/agents-section.md`. The text between the markers equal to that: replace it
-  with the new file's. Different (the project edited inside the markers): merge by intent, as `conflicts` does, the
-  base HEAD's file, one side the project's section and the other the new file; keep the project's edits and port
-  omc's changes; two intents that exclude each other are asked, one at a time.
-- **Update, no markers** (the project removed the section): ask the owner: put the new section back (recommended
-  when they did not mean to drop it), or leave `AGENTS.md` without it.
+- **No root `AGENTS.md` or `CLAUDE.md`**: ask the owner what to put in it, one question at a time (the commands to
+  build and test, the layout, the conventions); the default is to leave the starter text and say so.
+- **A root `AGENTS.md` or `CLAUDE.md` the project has**: show the owner its headings and size, and ask: carry it into
+  `omc/AGENTS.md` (recommended: the root files are disregarded here, so an agent would not see them otherwise), as a
+  copy of its text without any section about the omc pipeline (that is the global section's), or as the one line
+  `Read the repository's AGENTS.md for the project's layout and commands.`, or leave the starter text. The copy is the
+  owner's to keep in step; say that. The root files themselves are never edited.
 
 Then on to `gitnexus`.
 
@@ -271,8 +276,6 @@ For each kept file, one at a time, ask the owner, showing what omc changed (`git
   it as omc did.
 - `(deleted here, changed in omc)`: keep it deleted (the default), or take omc's version
   (`git -C <v2> show <new>:<path> > <path>`, its mode as `<new>` has it).
-- `.claude/skills/<name> (deleted here)`: keep the skill unlinked (the default), or link it again
-  (`ln -s ../../omc/<pipeline|terminals|skills>/<name> .claude/skills/<name>`).
 
 Then on to `gates`.
 
@@ -296,7 +299,8 @@ A red of this skill's own doing is fixed here and its check run again: a skill n
 reports in a file this skill wrote or merged, a marker left, a malformed `omc/config.yaml`, a gate script that does
 not run (not executable, a wrong path, a command the repository does not have). A red of the project's own (its
 tests or lint failing on code this skill did not touch, a tool missing on this machine) is not fixed: it is reported
-to the owner, with the step and the lines. A missing prerequisite (`state` › Prerequisites) is not the project's red:
+to the owner, with the step and the lines; this skill never deletes, skips or loosens a project's test to make a gate
+green. A missing prerequisite (`state` › Prerequisites) is not the project's red:
 a `dart` missing with `paths.protected` set is that prerequisite, named again; with `paths.protected` empty,
 `just links-check` failing for want of `dart` is no red at all. Then on to `commit`.
 
@@ -309,19 +313,18 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git status --short --untra
 ```
 
 Show the owner both, with the reds `verify` left, and offer one commit, its subject `omc: install <new7>` (fresh) or
-`omc: update to <new7>` (update), `<new7>` the first seven characters of `omc/VERSION`. Commit only on their word:
-the paths staged by name, `git add -- <path>…` (the paths `git status` listed: `omc/`, `.claude/skills/…`,
-`.claude/settings.json`, the justfile, `.gitignore`, `AGENTS.md`, `CLAUDE.md`), never `git add -A` or `git add .`; the
-message ends with a blank line and `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A path the install did
-not touch (the owner's own change) is not staged; it is named to them. Never a push. The last message: the commit (or
-that nothing was committed), the reds left, and that `just design <brief-or-text>` starts the first piece of work;
-while a prerequisite is missing (`state` › Prerequisites), instead each missing one, what fails without it and how to
-get it, and that the pipeline waits for them.
+`omc: update to <new7>` (update), `<new7>` the first seven characters of `omc/VERSION`. Commit only on their word: the
+paths staged by name, `git add -- <path>…` (the paths `git status` listed: `omc/`, the justfile, `.gitignore`), never
+`git add -A` or `git add .`; the message ends with a blank line and the attribution trailer the harness's instructions
+give (none when they give none). A path the install did not touch (the owner's own change) is not staged; it is named to
+them. Never a push. The last message: the commit (or that nothing was committed), the reds left, and that `just design
+<brief-or-text>` starts the first piece of work; while a prerequisite is missing (`state` › Prerequisites), instead each
+missing one, what fails without it and how to get it, and that the pipeline waits for them.
 
 ## Never
 
-- Never redo the installer's work (the copy, the merge, `omc/VERSION`, the links, the justfile import, the settings,
-  `.gitignore`): `state` verifies it, and a missing piece is the installer's to write.
+- Never redo the installer's work (the copy, the merge, `omc/VERSION`, the seeded `omc/AGENTS.md`, the justfile import, `.gitignore`, the plugin
+  and the global section): `state` verifies it, and a missing piece is the installer's to write.
 - Never drop a side of a conflict, or a kept file, silently: the owner decides what is not merged by intent.
 - Never overwrite a value of `omc/config.yaml` or a file of `omc/bin/` the project already has.
 - Never edit outside the project; never push; never commit without the owner's word.

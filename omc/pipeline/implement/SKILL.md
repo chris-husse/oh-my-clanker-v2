@@ -39,8 +39,10 @@ document; the task terminal's report holds it as a `DOUBT` block) goes through `
 The three other kinds, and only these (a dirty path the terminal did not write, a run the gate did not start holding
 what the gate needs: wait for it or stop it, a plan and the record that disagree where the record is not clear), are
 asked of the owner directly, each option with what it produces, its `picked` as the recommended one: a stop no tool or
-document can settle, which "From `/design` on" leaves to the owner as each step says. A `needs_user` of any other kind
-(a finding of a step of `verify`, a budget, a warning) is never put to them in implementation: it is `/audit`'s, and
+document can settle, which "From `/design` on" leaves to the owner as each step says. An open question already in the
+question file is no doubt of this run until a terminal returns a doubt that asks the same: it is left as it is, and that
+doubt then takes it (`/answer-doubt` step 3). A `needs_user` of any other kind (a finding of a step of `verify`, a budget,
+a warning) is never put to them in implementation: it is `/audit`'s, and
 the terminal is run again with `answer: not the owner's in implementation: leave it for /audit, name it in the report,
 and finish the task`. Then a terminal that takes an `answer` (▣ task) is run again with it, its `answer: <the answer>`
 input line, and so is the plan written again inline; ▣ check and ▣ build take none (their `needs_user` in `tasks` item
@@ -66,12 +68,12 @@ merge-base", "a question file", "the record", "the plan", "in implementation"; n
 and run it in a subshell, `(cd "$ROOT" && …)`; a value a command printed (`<record>`, `<plan>`, a task's number, a
 commit) is written out in the next one; so are the configured paths, read from `omc/config.yaml`: `<log>` is
 `paths.decision_log` (no log configured: `<log>` is dropped from the command, and a step about the log is skipped),
-`<questions>` is `paths.questions` and `<plans>` is `paths.plans` (folders, ending with `/`). The
-log is written only through `just decisions` and `/record-decision`. A commit stages its paths by name,
-`git add -- <path>…`, never `git add -A` or `git add .`, and its message ends with
-`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
-in each command; `origin/<base>` is its remote branch.
+`<questions>` is `paths.questions` and `<plans>` is `paths.plans` (folders, ending with `/`). The log is written only
+through `just decisions` and `/record-decision`. A commit stages its paths by name, `git add -- <path>…`, never `git add
+-A` or `git add .`, and its message ends with the attribution trailer the harness's instructions give (none when they
+give none). `<trailer>` is that trailer; with none, the commit drops its `-m "<trailer>"`. `<base>` is `base` of
+`omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out in each command;
+`origin/<base>` is its remote branch.
 
 **The record and the plan.** `<record>` is the path `just omc record` prints (the `*-design.md` of `paths.specs` the
 branch added and committed since the merge-base); more than one: the one with the branch's slug, else the newest by its
@@ -90,7 +92,7 @@ question files among the dirty paths (a file whose first line starts `# Question
 `/answer-doubt` writes them and commits nothing):
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path>… && git commit -m "Implement: the log and the question files before the check" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <path>… && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path>… && git commit -m "Implement: the log and the question files before the check" -m "<trailer>" -- <path>… && git show --stat --format='%h %s' HEAD)
 ```
 
 Nothing of the two: no commit. Any other dirty path goes to the owner, the options being to commit those paths by name
@@ -103,19 +105,22 @@ them.
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter implement && just omc record)
 ```
 
-✓ It prints `<record>` (exit 0): on to `plan`. `no record committed on this branch` (exit 1): stop, to the owner: "No
-design record is committed on this branch; finish the brainstorm (`/brainstorm`) and type `/design` first." An `error:`
-(exit 2, no `origin/<base>`): to the owner, with the error.
+✓ It prints `<record>` (exit 0): on to `plan`. `no record committed on this branch` (exit 1): stop, to the owner,
+literally: "No design record is committed on this branch; finish the brainstorm (`/brainstorm`) and type `/design`
+first." An `error:` (exit 2, no `origin/<base>`): to the owner, with the error.
 
 ## `plan` — write the plan from the record, when `/design` did not.
 
 Skip when `just omc plan` finds one (exit 0, the usual case: `/design` › `plan` wrote it): on to `tasks`.
 
 Without one (a session started fresh after a hand-off, or an older branch), it is written as `/design` › `plan` does:
-this session reads `<root>/omc/terminals/write-plan/SKILL.md` with the Read tool and follows it inline,
-`record: <record>`, `answer: none`, never as a subagent. It writes the plan by `superpowers:writing-plans` and its plan
-rule (one `/apply-decision` task per entry in id order, the links task, then the feature's own tasks, each with its
-`Complexity:` line), and commits it. Its `OUTCOME` line is this step's own word:
+this session reads `<root>/omc/terminals/write-plan/SKILL.md` now, in full, with the harness's file-reading tool (the
+Read tool in Claude Code), the whole file, in consecutive parts if your tool truncates, never a search of it; a shell
+command only where no such tool exists. That read is a Read call of its own, made after the shell command before it
+(`just omc plan`) has returned, never added to that or any other shell command. It follows it inline, `record:
+<record>`, `answer: none`, never as a subagent. It writes the plan by `superpowers:writing-plans` and its plan rule (one
+`/apply-decision` task per entry in id order, the links task, then the feature's own tasks, each with its `Complexity:`
+line), and commits it. Its `OUTCOME` line is this step's own word:
 
 - `written` (`path`, `tasks`): ✓ `just omc plan` prints that path; it does not: a hard stop. The tasks, one line each
   with its complexity and the main-session tasks named, are shown in the message; then on to `tasks`.
@@ -169,7 +174,7 @@ One task at a time, in the plan's order, each through to its tick before the nex
 
    `after the task`: the task was built, reviewed and gated before a restart, straight to item 7. Otherwise on to
    item 5.
-4. **Inline.** This session reads the task's section with the Read tool and conducts it as the orchestrator (a task
+4. **Inline.** This session reads the task's section in full and conducts it as the orchestrator (a task
    subagent cannot start agents): it carries out the task's steps and commits its own work. The agents it starts take
    `just omc models <role>`, a coding agent the complexity its step gives, a reviewer `orchestrator`. Its doubts go
    through `/answer-doubt` for the implementation flow. Then on to item 6, which gates it; it has no ▣ task-review (the
@@ -287,17 +292,18 @@ One task at a time, in the plan's order, each through to its tick before the nex
    read as those above the plan's last commit:
 
    ```bash
-   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc plan --tick <n> && git add -- <plan> && git commit -m "Plan: task <n> done" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <plan> && git show --stat --format='%h %s' HEAD)
+   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc plan --tick <n> && git add -- <plan> && git commit -m "Plan: task <n> done" -m "<trailer>" -- <plan> && git show --stat --format='%h %s' HEAD)
    ```
 
    Findings the owner left standing (item 5, the lines of `.cache/omc/standing/<n>`) are named in one more
-   paragraph before the `Co-Authored-By` line, `-m "Left standing by the owner: <finding>, …"`; after the commit the
+   paragraph before the attribution trailer, when there is one, `-m "Left standing by the owner: <finding>, …"`; after the commit the
    file is removed (`rm -f .cache/omc/standing/<n>`, in the shell form above). Then the next task, item 1.
 
 ## `decisions` — carry the decisions of the build through.
 
-Skip when `just design-integrity-check --defer-questions` is green (it prints `OK`) and `just omc gate passed check`
-holds: on to `done`.
+Skip when `just design-integrity-check --defer-questions` is green and `just omc gate passed check` holds: on to `done`.
+Green is `OK`; with no decision log (none configured, or its file not written yet) and no protected page it is dormant:
+it prints nothing and exits 0, which is green.
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just design-integrity-check --defer-questions; just omc gate passed check)
@@ -316,7 +322,8 @@ question here (its step 2 is skipped, an apply agent's doubt stays open in the q
 questions open, for `/audit`'s `push` item after the screenshot review), and its follow-through ends at a green
 `/check`, never `/verify`, and its red check is fixed under this skill's gate: ▣ check as in `tasks` item 6,
 `why: the follow-through of the decisions`, its `failed` to the owner with the skip as their way past. Its report is
-shown in the message. Then ✓ `just omc gate passed check`: `passed:` (or `skipped by the owner`), on to `done`.
+shown in the message. The report of `/review-decisions` and the `OUTCOME` line of its `/check` end those skills, never this
+step: `done` follows in this same turn. Then ✓ `just omc gate passed check`: `passed:` (or `skipped by the owner`), on to `done`.
 `not passed` (its last run started on a dirty tree, or something changed after it): the clean tree ("Before every
 ▣ check") and ▣ check as in `tasks` item 6, `why: after the decisions of the build`, then ✓ again; still `not passed`:
 a hard stop, to the owner with what it printed. Then on to `done`.
@@ -327,10 +334,11 @@ a hard stop, to the owner with what it printed. Then on to `done`.
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter --done && just omc handoff)
 ```
 
-- `continue`: one line, "Implemented; going on to `/audit`.", then `/audit` through the Skill tool, in this same
-  turn. Nothing else follows here.
-- `ask` (`ask_for_provider_handoff: true` in `omc/config.yaml`): stop, to the owner: "Implemented; type `/audit`, in
-  this session or a fresh one." Nothing follows.
+- `continue`: one line, literally: "Implemented; going on to `/audit`.", then `/audit` through the Skill tool, in this
+  same turn. Nothing else follows here.
+- `ask` (`ask_for_provider_handoff: true` in `omc/config.yaml`): stop; the message reports what was built (the tasks and
+  their gates, the findings left standing) and ends, as its last paragraph, with this, to the owner, literally:
+  "Implemented; type `/audit`, in this session or a fresh one." Nothing follows it.
 - An `error:` (exit 2, the flag is not a boolean): to the owner, with the error.
 
 ## Never

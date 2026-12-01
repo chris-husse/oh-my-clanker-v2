@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 # v2 is the source of omc/, installed into itself: the VERSION that install writes would only go stale
 /omc/VERSION
+# omc/AGENTS.md is each project's own, seeded by install: in v2 itself it would only be an untracked copy of the starter
+/omc/AGENTS.md

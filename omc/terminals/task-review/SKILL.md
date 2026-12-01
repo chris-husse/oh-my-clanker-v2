@@ -47,7 +47,7 @@ Every step of the task, against what the commits did:
 - **The protected documents** (files matched by `paths.protected` of `omc/config.yaml`) change only in an apply task's
   commit (its subject `Decision <n>: <title>`, the log and the pages together), and say what the entry's `Decision`
   says, nothing more; a protected document changed in any other commit is Critical.
-- **The commits**: each stages the task's paths only, its message ends with the `Co-Authored-By` line.
+- **The commits**: each stages the task's paths only, its message ends with the attribution trailer, when there is one.
 
 A step the commits leave undone, or a task the report of the task terminal says is waiting for a doubt, is reviewed as
 it is: what waits for an answer is named, not a finding.

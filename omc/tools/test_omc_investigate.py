@@ -122,7 +122,7 @@ class InvestigateCase(unittest.TestCase):
 
     def expected_startup(self, folder, text=TEXT, primary=None):
         return ['claude', '-n', SLUG, '--model', self.model, '--add-dir', folder,
-                '--settings', investigate.deny_settings(primary or self.repo.work), f'/investigate prod {text}']
+                '--settings', investigate.deny_settings(primary or self.repo.work), f'/omc2:investigate prod {text}']
 
     def again(self, keep_folders=False):
         """Ready for one more run in the same case: the shell's log, the slug answers' place and (unless
@@ -198,13 +198,13 @@ class InvestigateTest(InvestigateCase):
         call = self.assertStarted(r)
         folder = self.folder()
         self.assertTrue(call['argv'][2].endswith('; ' + shlex.join(self.expected_startup(folder))), call['argv'])
-        self.assertIn(f'→ session: starting fish on claude "/investigate prod {TEXT}"', r.stderr)
+        self.assertIn(f'→ session: starting fish on claude "/omc2:investigate prod {TEXT}"', r.stderr)
         self.assertEqual(json.loads(investigate.deny_settings(self.repo.work)),
                          {'permissions': {'deny': [f'Edit(/{self.repo.work}/**)', f'Write(/{self.repo.work}/**)',
                                                    f'NotebookEdit(/{self.repo.work}/**)']}})
         self.assertEqual(investigate.startup(SLUG, '', '/f', '/p', 'x', True),
                          ['direnv', 'exec', '.', 'claude', '-n', SLUG, '--add-dir', '/f', '--settings',
-                          investigate.deny_settings('/p'), '/investigate prod x'])
+                          investigate.deny_settings('/p'), '/omc2:investigate prod x'])
 
     def test_the_seed_survives_quotes(self):
         text = 'why does "x" cost $5; really'
@@ -223,7 +223,7 @@ class InvestigateTest(InvestigateCase):
         run = subprocess.run(('/bin/sh', '-c', startup), env={**self.env, 'PATH': self.bin_dir + os.pathsep
                                                                + os.environ['PATH']}, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(json.loads(self.read(self.claude_log))['argv'][-1], f'/investigate prod {text}')
+        self.assertEqual(json.loads(self.read(self.claude_log))['argv'][-1], f'/omc2:investigate prod {text}')
 
     def test_the_launch_env(self):
         r = self.investigate(TEXT)
@@ -347,6 +347,37 @@ class SpacedPrimary(InvestigateCase):
         self.assertEqual(words, self.expected_startup(folder))
         self.assertEqual(words[words.index('--add-dir') + 1], folder)
         self.assertEqual(json.loads(words[words.index('--settings') + 1]), deny)
+
+
+class SkillTextTest(unittest.TestCase):
+    """omc/skills/investigate/SKILL.md: what an outer skill (the /verify terminal on a held run) relies on."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.path.join(os.path.dirname(HERE), 'skills', 'investigate', 'SKILL.md')
+        with open(path, encoding='utf-8') as f:
+            cls.text = ' '.join(f.read().split())
+
+    def test_a_briefing_may_make_the_run_unattended(self):
+        self.assertIn('A briefing may also make the run **unattended**: then nothing calls `AskUserQuestion`', self.text)
+        self.assertIn('ends the investigation with a result line that starts with exactly one label', self.text)
+
+    def test_tooling_access_and_missing_input_stay_blocked(self):
+        self.assertIn('Tooling and access failures, a missing lead (step 2) and missing input end with `BLOCKED: <cause>`',
+                      self.text)
+
+    def test_an_unattended_briefing_may_name_non_blocked_results(self):
+        self.assertIn('may name its own non-blocked results for the pauses that are not tooling or access failures '
+                      '(a dead end, conflicting evidence, an inconclusive finding) and for a hold that ended '
+                      'mid-investigation', self.text)
+        self.assertIn('(for example `UNRESOLVED: <what is unknown>` and `HOLD_ENDED: <what was gathered>`)', self.text)
+
+    def test_a_step_0_refusal_is_a_plain_refusal(self):
+        self.assertIn('A step 0 refusal is a plain refusal, which a caller treats as blocked', self.text)
+        self.assertNotIn('a step 0 refusal are `BLOCKED:` too', self.text)
+
+    def test_the_worktrees_briefing_wins_over_the_primary_checkouts(self):
+        self.assertIn("When both exist, the worktree's wins", self.text)
 
 
 if __name__ == '__main__':

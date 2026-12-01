@@ -38,7 +38,7 @@ Resolve the repository root: `git rev-parse --show-toplevel`. Look for
 `<root>/omc/hook/investigation/investigation-context.<env>.md`, and, when the
 session is in a worktree, the primary checkout's too (the first `worktree` of
 `git worktree list --porcelain`); `omc/hook/` is never committed by omc, so a
-worktree may not have it.
+worktree may not have it. When both exist, the worktree's wins.
 
 - **Missing → REFUSE.** Do not query anything; do not guess scopes against
   live systems. Tell the user: an investigation of `<env>` needs the project's
@@ -203,8 +203,26 @@ sequential when one's output is another's input.
 **Execution-model override:** a briefing may replace the worker-pool model
 for its environment (e.g. a local test-run mode where an outer skill already
 fanned out one investigator per failure — the investigation then runs as a
-focused leaf doing its own reads in-thread). Defer to the briefing; the
-confidence rules, halting, the folder and reporting below still apply.
+focused leaf doing its own reads in-thread). A briefing may also make the run
+**unattended**: then nothing calls `AskUserQuestion`, and every point where
+this skill would ask, pause for the user or halt as "Blocked — pause with a
+precise ask" ends the investigation with a result line that starts with exactly
+one label. Tooling and access failures, a missing lead (step 2) and missing
+input end with `BLOCKED: <cause>`. An unattended briefing may name its own
+non-blocked results for the pauses that are not tooling or access failures (a
+dead end, conflicting evidence, an inconclusive finding) and for a hold that
+ended mid-investigation (for example `UNRESOLVED: <what is unknown>` and
+`HOLD_ENDED: <what was gathered>`). A step 0 refusal is a plain refusal, which a
+caller treats as blocked: with no briefing there is no unattended run. When an
+unattended run runs inline, in its caller's turn (the `/verify` terminal of a
+held run runs it so), the result is the caller's input, not a reply to anyone:
+write the result, then take up the caller's next step yourself at once (for
+`/verify`: its hold note's release); a message with no tool call ends the turn
+and leaves the caller's work, and its held run, undone. Finishing this skill
+inline never ends that turn. A run in a subagent of its own just returns its
+result. Defer to
+the briefing; the confidence rules, halting, the folder and reporting below
+still apply.
 
 ### 7. Halt
 

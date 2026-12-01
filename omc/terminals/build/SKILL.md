@@ -28,8 +28,9 @@ nothing more.
 **A gate terminal's rules** (`check`, `build` and `verify` each say them):
 
 - **It fixes and reruns inside itself.** An attempt is one whole run of the build. A failed attempt made progress
-  when fewer commands or fewer errors fail than in the run before it (the first is compared with nothing). The
-  terminal ends with `failed` at the tenth failed attempt, or at the second failed attempt that made no progress.
+  when fewer commands or fewer errors fail than in the run before it (the first, compared with nothing, made
+  progress). The terminal ends with `failed` at the tenth failed attempt, or at the second failed attempt that made
+  no progress.
 - **A fix repairs the code under test**, never the gate's definition: nothing under `omc/bin/` (the command or its
   notes), never a recipe or script the command runs to define the build, never a build step dropped or a check of the
   build switched off to pass.
@@ -37,11 +38,11 @@ nothing more.
   ruling** edits nothing of it: the terminal commits the fixes it has made and returns `needs_user` with the question,
   its options and the answer it would pick.
 - **Its fixes are committed before the run that gives the verdict**, so that the passing run is a run of a clean tree
-  (`git status --porcelain` prints nothing before it starts). Each commit stages its paths by name,
-  `git add -- <path>…`. With `commits: new`, one commit per fix, its subject `Fix: <what>`, its message ending with
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. With `commits: amend`, `git commit --amend --no-edit` into
-  the branch's one commit. A changed path this terminal did not write is neither committed nor discarded by it:
-  `needs_user`, with the paths.
+  (`git status --porcelain` prints nothing before it starts). Each commit stages its paths by name, `git add --
+  <path>…`. With `commits: new`, one commit per fix, its subject `Fix: <what>`, its message ending with the attribution
+  trailer the harness's instructions give (none when they give none). With `commits: amend`, `git commit --amend
+  --no-edit` into the branch's one commit. A changed path this terminal did not write is neither committed nor discarded
+  by it: `needs_user`, with the paths.
 - **One build of this terminal's at a time**: never in parallel with another build, test or render of its own;
   `just omc gate run` waits only for a slot of the gate's machine-wide limit (`concurrency` of `omc/config.yaml`;
   absent: one) and takes no lock of this worktree, so the rest is the terminal's own discipline. Beyond that slot, never
@@ -54,16 +55,40 @@ its exit code. A build may outlast a tool call (ten minutes at most), and this t
 option, so it starts the run detached, from the worktree:
 
 ```bash
-(cd <root> && rm -f .cache/omc/gates/build.exit && nohup just omc gate run build >/dev/null 2>&1 & echo $!)
+(cd <root> && rm -f .cache/omc/gates/build.exit && { nohup just omc gate run build >/dev/null 2>&1 & echo $!; })
 ```
 
-The line it prints is the run's pid. The run writes its exit code into `.cache/omc/gates/build.exit` when it ends,
+The line it prints is `just`'s pid, `<pid>` (`nohup` becomes `just`; the braces keep `$!` from naming a
+subshell of the whole list), not the runner's: between `just` and the runner (the python process
+`omc/tools/omc.py gate run build`) lie a shell and `uv`, and a stop of any of those leaves the runner, and the harness
+and services under it, going. Right after the start, resolve the runner, with `<pid>` the printed line (`pgrep -P`
+lists a process's children):
+
+```bash
+p=<pid>; for i in $(seq 40); do c=""; for x in $(pgrep -P "$p"); do ps -o args= -p "$x" | grep -q 'omc/tools/omc.py' && { c=$x; break; }; done; [ -n "$c" ] || break; p=$c; done; echo "$p"
+```
+
+It prints the deepest descendant whose command names `omc/tools/omc.py`: the `<runner pid>`. While no descendant has
+started it prints `<pid>` itself: run it again, for up to ten seconds, until the printed pid differs from `<pid>`;
+`<pid>` gone and nothing else printed: the run already ended, and the exit file holds its code.
+A stop of a run is `kill <runner pid>`, never a `kill` of `<pid>`; the run ends its command's
+group and writes 143, which the exit file is waited for.
+
+The run writes its exit code into `.cache/omc/gates/build.exit` when it ends,
 beside its log `.cache/omc/gates/build.log`; read the two every 30 seconds until the exit file holds the code (`cat`
 fails while the run goes on):
 
 ```bash
 (cd <root> && sleep 30 && tail -n 40 .cache/omc/gates/build.log; cat .cache/omc/gates/build.exit)
 ```
+
+Run it as written, `cd` first: Claude Code refuses a command that starts with a long `sleep`. Keep the parentheses: `cd
+<root> && sleep …` without them is refused too. The poll is the only wait: no background watcher or monitor tool, whose
+later events would come after the report and its `OUTCOME` line. A poll refused (`Blocked: sleep …`: its `cd` or its
+parentheses left out) is sent again as written, `cd` first, never replaced by a loop that waits for the exit file
+(`until …; do sleep …; done`), a monitor or a longer wait, whatever the refusal suggests: one call that waits out the
+run is what the detached start avoids. A poll refused again as written, `cd` first, is `needs_user`, naming the refusal
+and the pid of the run, which is left going (never stopped).
 
 Never a file outside the worktree (a `/tmp/…` path is shared with the runs of every other worktree), never a wrapper of
 this terminal's own around the command. A run whose pid is gone (`kill -0 <pid>` fails) with no exit file died: the
@@ -82,7 +107,8 @@ first is running.
 ## The outcome
 
 The report above the line is prose for the orchestrator: the failing command and its error of each attempt, what each
-fix changed and its commit. The last line is one of:
+fix changed and its commit. The last line is one of these, as bare text that starts with `OUTCOME {` (no
+backticks, quote or fence around it: its reader looks for that start):
 
 ```text
 OUTCOME {"outcome": "passed", "attempts": 1}

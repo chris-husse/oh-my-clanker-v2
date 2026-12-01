@@ -1,9 +1,13 @@
 """Tests of install/install.py, `just install <project-folder>`. Run from the repository root through `just test`.
 Each case builds a temporary v2 (a git repository holding a small omc/ with the real omc/omc.just, and a copy of
-install/install.py, so the script's v2 is that repository) and a temporary project repository, with the caller's GIT_
-variables removed and a private GIT_CONFIG_GLOBAL; the script runs with `--no-launch`. Two cases read the real v2."""
+install/install.py and machinery.py with the plugin manifests and instructions/global.md, so the script's v2 is that
+repository) and a temporary project repository, with the caller's GIT_
+variables removed and a private GIT_CONFIG_GLOBAL; the script runs with `--no-launch`, and with the `claude` and
+`codex` of install/fakecli.py first on PATH and private CLAUDE_CONFIG_DIR and CODEX_HOME, so no test touches the
+machine's own. Two cases read the real v2."""
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -11,9 +15,13 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import machinery  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 SCRIPT = os.path.join(HERE, 'install.py')
+FAKE = os.path.join(HERE, 'fakecli.py')
 
 with open(os.path.join(REPO, 'omc', 'omc.just'), encoding='utf-8') as f:
     OMC_JUST = f.read()
@@ -38,13 +46,10 @@ V2_FILES = {
     'omc/tools/c.txt': 'c\n',
     'omc/tools/d.txt': 'd\n',
 }
+# What the machinery reads from v2 beside omc/: the section's source and the plugin manifests
+MACHINERY_FILES = ['instructions/global.md', '.claude-plugin/marketplace.json', '.claude-plugin/plugin.json',
+                   '.codex-plugin/plugin.json', 'install/machinery.py']
 
-COMPACT = 'cd "$CLAUDE_PROJECT_DIR" && just omc enter --resume'
-HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" '
-         '"$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 || true')
-# The herdr hook an earlier install wrote, without the pycache prefix
-OLD_HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 '
-             '|| true')
 
 
 class Case(unittest.TestCase):
@@ -57,12 +62,29 @@ class Case(unittest.TestCase):
         with open(gitconfig, 'w', encoding='utf-8') as f:
             f.write('[user]\n\temail = t@t\n\tname = t\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n')
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-        self.env.update(GIT_CONFIG_GLOBAL=gitconfig, GIT_CONFIG_NOSYSTEM='1')
+        self.env.update(GIT_CONFIG_GLOBAL=gitconfig, GIT_CONFIG_NOSYSTEM='1', XDG_CONFIG_HOME=os.path.join(root, 'xdg'))
         self.v2 = os.path.join(root, 'v2')
         self.project = os.path.join(root, 'project')
+        self.fake_bin = os.path.join(root, 'bin')
+        self.claude_home = os.path.join(root, 'claude-home')
+        self.codex_home = os.path.join(root, 'codex-home')
+        self.state = os.path.join(root, 'fake-cli-state.json')
+        os.makedirs(self.fake_bin)
+        os.makedirs(self.claude_home)
+        os.makedirs(self.codex_home)
+        for tool in ('claude', 'codex'):
+            with open(os.path.join(self.fake_bin, tool), 'w', encoding='utf-8') as f:
+                f.write(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(FAKE)} {tool} "$@"\n')
+            os.chmod(os.path.join(self.fake_bin, tool), 0o755)
+        self.env.update(PATH=self.fake_bin + os.pathsep + self.env['PATH'], CLAUDE_CONFIG_DIR=self.claude_home,
+                        CODEX_HOME=self.codex_home, FAKE_CLI_STATE=self.state)
+        self.env.pop('FAKE_CLI_FAIL', None)
         self.git(self.v2, 'init', '-q', self.v2, cwd=root)
         with open(SCRIPT, encoding='utf-8') as f:
             self.write(self.v2, 'install/install.py', f.read())
+        for rel in MACHINERY_FILES:
+            with open(os.path.join(REPO, rel), encoding='utf-8') as f:
+                self.write(self.v2, rel, f.read())
         for path, text in V2_FILES.items():
             self.write(self.v2, path, text)
         os.chmod(os.path.join(self.v2, 'omc/tools/tool.py'), 0o755)
@@ -112,6 +134,15 @@ class Case(unittest.TestCase):
             os.remove(os.path.join(self.v2, path))
         return self.commit(self.v2, 'v2 two')
 
+    def calls(self):
+        """The fake CLIs' log: every call made, in order."""
+        with open(self.state, encoding='utf-8') as f:
+            return json.load(f)['log']
+
+    def core(self, text):
+        """[text]'s lines without the machinery's (SECTION, PLUGIN, SKIPPED)."""
+        return [l for l in text.splitlines() if not l.startswith(('SECTION ', 'PLUGIN ', 'SKIPPED '))]
+
     def status(self):
         return self.git(self.project, 'status', '--porcelain', '--untracked-files=all')
 
@@ -144,14 +175,6 @@ class Refusals(Case):
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc')))
         self.assertFalse(os.path.exists(os.path.join(self.project, 'justfile')))
 
-    def test_skill_dir_clash_refused(self):
-        self.write(self.project, '.claude/skills/design/SKILL.md', 'the project\'s own design skill\n')
-        self.commit(self.project, 'own skill')
-        r = self.install()
-        self.assertRefused(r, '.claude/skills/design')
-        self.assertFalse(os.path.exists(os.path.join(self.project, 'omc')))
-        self.assertEqual(self.status(), '')
-
     def test_recipe_clash_refused(self):
         self.write(self.project, 'justfile', '# own\ndesign:\n    echo mine\n')
         self.commit(self.project, 'own design recipe')
@@ -168,13 +191,6 @@ class Refusals(Case):
         self.assertRefused(r, "'omc'")
         self.assertEqual(self.status(), '')
 
-    def test_bad_settings_refused(self):
-        self.write(self.project, '.claude/settings.json', '{not json')
-        self.commit(self.project, 'broken settings')
-        r = self.install()
-        self.assertRefused(r, 'settings.json')
-        self.assertFalse(os.path.exists(os.path.join(self.project, 'omc')))
-
     def test_update_refuses_unknown_base(self):
         self.installed()
         self.write(self.project, 'omc/VERSION', 'f' * 40 + '\n')
@@ -185,16 +201,8 @@ class Refusals(Case):
         self.assertEqual(self.read('omc/tools/a.txt'), 'a\n')
         self.assertEqual(self.status(), '')
 
-    def test_claude_skills_as_a_file_refused(self):
-        self.write(self.project, '.claude/skills', 'not a folder\n')
-        self.commit(self.project, 'odd skills')
-        r = self.install()
-        self.assertRefused(r, '.claude/skills')
-        self.assertFalse(os.path.exists(os.path.join(self.project, 'omc')))
-        self.assertEqual(self.status(), '')
-
     def test_symlinks_on_a_write_path_refused(self):
-        for link in ('omc', 'omc/tools', '.claude', '.claude/skills', '.gitignore', '.cache'):
+        for link in ('omc', 'omc/tools', '.gitignore', '.cache'):
             with self.subTest(link=link):
                 self.git(self.project, 'reset', '-q', '--hard', self.git(self.project, 'rev-list', '--max-parents=0',
                                                                          'HEAD').strip())
@@ -243,7 +251,7 @@ class Refusals(Case):
 
 class Fresh(Case):
 
-    def test_fresh_copies_and_links(self):
+    def test_fresh_copies_seeds_and_writes_nothing_under_claude(self):
         r = self.install()
         self.assertEqual(r.returncode, 0, r.stderr)
         for path, text in V2_FILES.items():
@@ -252,18 +260,42 @@ class Fresh(Case):
         self.assertEqual(self.read('omc/VERSION'), self.sha1 + '\n')
         self.assertTrue(os.access(os.path.join(self.project, 'omc/tools/tool.py'), os.X_OK))
         self.assertFalse(os.access(os.path.join(self.project, 'omc/tools/a.txt'), os.X_OK))
-        links = {'brainstorm': 'pipeline', 'design': 'pipeline', 'implement': 'pipeline', 'audit': 'pipeline',
-                 'check': 'terminals', 'build': 'terminals', 'verify': 'terminals', 'explain': 'skills'}
-        skills = os.path.join(self.project, '.claude', 'skills')
-        self.assertEqual(sorted(os.listdir(skills)), sorted(links))
-        for name, kind in links.items():
-            link = os.path.join(skills, name)
-            self.assertEqual(os.readlink(link), f'../../omc/{kind}/{name}')
-            self.assertTrue(os.path.isfile(os.path.join(link, 'SKILL.md')), name)
-        settings = json.loads(self.read('.claude/settings.json'))
-        entries = settings['hooks']['SessionStart']
-        self.assertEqual(entries[0], {'matcher': 'compact', 'hooks': [{'type': 'command', 'command': COMPACT}]})
-        self.assertEqual(entries[1], {'hooks': [{'type': 'command', 'command': HERDR, 'timeout': 5}]})
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude')))
+        self.assertFalse(os.path.lexists(os.path.join(self.project, 'AGENTS.md')))
+        self.assertFalse(os.path.lexists(os.path.join(self.project, 'CLAUDE.md')))
+        self.assertEqual(self.read('omc/AGENTS.md'), machinery.STARTER)
+
+    def test_agents_md_is_seeded_once_and_then_the_projects(self):
+        self.installed()
+        self.write(self.project, 'omc/AGENTS.md', 'the project\'s own rules\n')
+        self.commit(self.project, 'own rules')
+        self.v2_commit({'omc/tools/a.txt': 'A\n'})
+        self.assertEqual(self.install().returncode, 0)
+        self.assertEqual(self.read('omc/AGENTS.md'), 'the project\'s own rules\n')
+
+    def test_a_v2_commit_holding_omc_agents_md_does_not_ship_it(self):
+        self.write(self.v2, 'omc/AGENTS.md', 'v2\'s own rules\n')
+        self.commit(self.v2, 'v2 holds an AGENTS.md')
+        self.assertEqual(self.install().returncode, 0)
+        self.assertEqual(self.read('omc/AGENTS.md'), machinery.STARTER)
+
+    def test_v2_installed_into_itself_stays_clean(self):
+        with open(os.path.join(REPO, '.gitignore'), encoding='utf-8') as f:
+            self.write(self.v2, '.gitignore', f.read())
+        self.write(self.v2, 'justfile', "import 'omc/omc.just'\n")
+        self.commit(self.v2, 'v2 ignores and imports')
+        r = self.install(self.v2)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.exists(os.path.join(self.v2, 'omc/AGENTS.md')))
+        self.assertEqual(self.git(self.v2, 'status', '--porcelain', '--untracked-files=all'), '')
+
+    def test_project_agents_md_and_claude_md_are_never_touched(self):
+        self.write(self.project, 'AGENTS.md', 'root rules\n')
+        self.write(self.project, 'CLAUDE.md', '@AGENTS.md\n')
+        self.commit(self.project, 'root instructions')
+        self.installed()
+        self.assertEqual(self.read('AGENTS.md'), 'root rules\n')
+        self.assertEqual(self.read('CLAUDE.md'), '@AGENTS.md\n')
 
     def test_fresh_creates_justfile_import(self):
         self.assertEqual(self.install().returncode, 0)
@@ -292,29 +324,6 @@ class Fresh(Case):
         self.assertTrue({'check', 'build', 'verify', 'omc', 'design', 'decisions'} <= names, listed.stdout)
         ran = subprocess.run(('just', 'check'), cwd=self.project, env=self.env, capture_output=True, text=True)
         self.assertIn('own check', ran.stdout)
-
-    def test_settings_merge_keeps_project(self):
-        own = {'permissions': {'allow': ['Bash(ls)']},
-               'hooks': {'SessionStart': [{'matcher': 'compact',
-                                           'hooks': [{'type': 'command', 'command': COMPACT}]}],
-                         'Stop': [{'hooks': [{'type': 'command', 'command': 'echo stop'}]}]}}
-        self.write(self.project, '.claude/settings.json', json.dumps(own))
-        self.commit(self.project, 'own settings')
-        self.installed()
-        settings = json.loads(self.read('.claude/settings.json'))
-        self.assertEqual(settings['permissions'], own['permissions'])
-        self.assertEqual(settings['hooks']['Stop'], own['hooks']['Stop'])
-        commands = [h['command'] for e in settings['hooks']['SessionStart'] for h in e['hooks']]
-        self.assertEqual(commands, [COMPACT, HERDR])
-
-    def test_an_earlier_herdr_hook_is_replaced_not_doubled(self):
-        own = {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': OLD_HERDR, 'timeout': 5}]}]}}
-        self.write(self.project, '.claude/settings.json', json.dumps(own))
-        self.commit(self.project, 'an earlier install\'s hook')
-        self.installed()
-        commands = [h['command'] for e in json.loads(self.read('.claude/settings.json'))['hooks']['SessionStart']
-                    for h in e['hooks']]
-        self.assertEqual(commands, [HERDR, COMPACT])
 
     def test_second_install_same_head_is_noop(self):
         self.installed()
@@ -349,7 +358,7 @@ class Fresh(Case):
         self.assertEqual(printed, ['REPLACED omc/config.yaml'])
         self.assertEqual(self.read('omc/config.yaml'), V2_FILES['omc/config.yaml'])
         self.assertEqual(self.read('omc/tools/mine.txt'), 'mine\n')
-        self.assertEqual(self.read('.cache/omc/install-report').splitlines(),
+        self.assertEqual(self.core(self.read('.cache/omc/install-report')),
                          ['mode: fresh', 'from: -', f'to: {self.sha1}', f'v2: {self.v2}', 'REPLACED omc/config.yaml'])
 
     def test_fresh_over_a_dangling_symlink_replaces_it(self):
@@ -408,7 +417,8 @@ class Ignore(Case):
         head = self.git(self.v2, 'rev-parse', 'HEAD').strip()
         r = self.install()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.read('.cache/omc/install-report'), f'mode: fresh\nfrom: -\nto: {head}\nv2: {self.v2}\n')
+        self.assertEqual(self.core(self.read('.cache/omc/install-report')),
+                         ['mode: fresh', 'from: -', f'to: {head}', f'v2: {self.v2}'])
         self.assertEqual(self.status().count('install-report'), 0, self.status())
 
     def test_a_gate_log_leaves_the_tree_clean(self):
@@ -437,17 +447,8 @@ class Update(Case):
         self.assertEqual(self.read('omc/tools/new.txt'), 'new\n')
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/tools/a.txt')))
         self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/skills/explain')))
-        skills = os.path.join(self.project, '.claude', 'skills')
-        self.assertEqual(os.readlink(os.path.join(skills, 'answer-doubt')), '../../omc/skills/answer-doubt')
-        self.assertFalse(os.path.lexists(os.path.join(skills, 'explain')))
-        self.assertIn('REMOVED .claude/skills/explain (omc no longer ships it)', r.stdout.splitlines())
-        self.assertIn('REMOVED .claude/skills/explain (omc no longer ships it)',
-                      self.read('.cache/omc/install-report').splitlines())
         self.assertEqual(self.read('omc/VERSION'), sha2 + '\n')
         self.assertEqual(self.read('justfile'), "import 'omc/omc.just'\n")
-        commands = [h['command'] for e in json.loads(self.read('.claude/settings.json'))['hooks']['SessionStart']
-                    for h in e['hooks']]
-        self.assertEqual(commands, [COMPACT, HERDR])
 
     def test_update_conflict_markers(self):
         self.installed()
@@ -493,64 +494,8 @@ class Update(Case):
         printed = [line for line in r.stdout.splitlines() if line.startswith(('CONFLICT ', 'KEPT '))]
         self.assertEqual(sorted(printed), ['CONFLICT omc/tools/notes.txt',
                                            'KEPT omc/tools/a.txt (deleted here, changed in omc)'])
-        self.assertEqual(self.read('.cache/omc/install-report').splitlines(),
+        self.assertEqual(self.core(self.read('.cache/omc/install-report')),
                          ['mode: update', f'from: {self.sha1}', f'to: {sha2}', f'v2: {self.v2}', *printed])
-
-    def deleted_explain(self):
-        self.installed()
-        self.git(self.project, 'rm', '-q', '-r', 'omc/skills/explain', '.claude/skills/explain')
-        self.commit(self.project, 'no explain')
-
-    def test_update_deleted_skill_changed_in_omc_stays_unlinked(self):
-        self.deleted_explain()
-        self.v2_commit({'omc/skills/explain/SKILL.md': 'explain, better\n'})
-        r = self.install()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        lines = r.stdout.splitlines()
-        self.assertIn('KEPT omc/skills/explain/SKILL.md (deleted here, changed in omc)', lines)
-        self.assertIn('KEPT .claude/skills/explain (deleted here)', lines)
-        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude/skills/explain')))
-        self.assertFalse(os.path.exists(os.path.join(self.project, 'omc/skills/explain')))
-
-    def test_update_deleted_skill_untouched_in_omc_stays_unlinked(self):
-        self.deleted_explain()
-        self.v2_commit({'omc/tools/a.txt': 'A\n'})
-        r = self.install()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('KEPT .claude/skills/explain (deleted here)', r.stdout.splitlines())
-        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude/skills/explain')))
-        self.assertEqual(self.read('omc/tools/a.txt'), 'A\n')
-
-    def test_update_links_a_skill_new_in_omc(self):
-        self.installed()
-        self.v2_commit({'omc/skills/pose-questions/SKILL.md': 'pose\n'})
-        r = self.install()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        link = os.path.join(self.project, '.claude/skills/pose-questions')
-        self.assertEqual(os.readlink(link), '../../omc/skills/pose-questions')
-        self.assertTrue(os.path.isfile(os.path.join(link, 'SKILL.md')))
-        self.assertNotIn('KEPT', r.stdout)
-
-    def own_skill(self):
-        """Installed, then a skill of the project's own under omc/skills/, linked as omc links its skills."""
-        self.installed()
-        self.write(self.project, 'omc/skills/mine/SKILL.md', 'mine\n')
-        os.symlink('../../omc/skills/mine', os.path.join(self.project, '.claude/skills/mine'))
-        self.commit(self.project, 'own skill')
-
-    def test_update_keeps_the_projects_own_skill_link(self):
-        self.own_skill()
-        self.v2_commit({'omc/tools/a.txt': 'A\n'})
-        r = self.install()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(os.readlink(os.path.join(self.project, '.claude/skills/mine')), '../../omc/skills/mine')
-        self.assertNotIn('mine', r.stdout)
-
-    def test_rerun_at_the_same_version_keeps_the_projects_own_skill_link(self):
-        self.own_skill()
-        r = self.install()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.status(), '')
 
     def test_update_leaves_bin(self):
         self.installed()
@@ -586,6 +531,271 @@ class Update(Case):
         self.assertTrue(os.access(os.path.join(self.project, 'omc/tools/d.txt'), os.X_OK))
 
 
+class EarlierClaudeFiles(Case):
+    """A project an earlier install (before the omc2 plugin) gave `.claude/skills/<name>` links and SessionStart hooks
+    in `.claude/settings.json`: the install removes what that install wrote, listed REMOVED, and leaves the rest."""
+
+    COMPACT = 'cd "$CLAUDE_PROJECT_DIR" && just omc enter --resume'
+    HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I -X pycache_prefix="$CLAUDE_PROJECT_DIR/.cache/pycache" '
+             '"$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" >/dev/null 2>&1 || true')
+    OLD_HERDR = ('[ "${TERM_PROGRAM-}" = herdr ] && python3 -I "$CLAUDE_PROJECT_DIR/omc/tools/herdr.py" '
+                 '>/dev/null 2>&1 || true')
+    LINKS = {'brainstorm': '../../omc/pipeline/brainstorm', 'check': '../../omc/terminals/check',
+             'explain': '../../omc/skills/explain'}
+
+    def earlier(self, settings, links=None):
+        """The project as an earlier install left it: omc installed, [links] and [settings] under .claude, committed."""
+        self.installed()
+        skills = os.path.join(self.project, '.claude', 'skills')
+        os.makedirs(skills, exist_ok=True)
+        for name, target in (self.LINKS if links is None else links).items():
+            os.symlink(target, os.path.join(skills, name))
+        if settings is not None:
+            self.write(self.project, '.claude/settings.json', json.dumps(settings, indent=2))
+        self.commit(self.project, 'earlier install')
+
+    def omc_hooks(self, herdr=None):
+        return [{'matcher': 'compact', 'hooks': [{'type': 'command', 'command': self.COMPACT}]},
+                {'hooks': [{'type': 'command', 'command': herdr or self.HERDR, 'timeout': 5}]}]
+
+    def test_omcs_links_and_hooks_are_removed_and_the_projects_own_stay(self):
+        own_hook = {'type': 'command', 'command': 'echo mine'}
+        settings = {'permissions': {'allow': ['Bash(ls)']},
+                    'hooks': {'SessionStart': self.omc_hooks() + [{'matcher': 'startup', 'hooks': [own_hook]}],
+                              'Stop': [{'hooks': [{'type': 'command', 'command': 'echo stop'}]}]}}
+        self.earlier(settings)
+        skills = os.path.join(self.project, '.claude', 'skills')
+        os.symlink('../../elsewhere/brainstorm-mine', os.path.join(skills, 'mine'))
+        os.symlink('../../omc/skills/other-place', os.path.join(skills, 'explain2'))
+        self.write(self.project, '.claude/skills/own/SKILL.md', 'own\n')
+        self.commit(self.project, 'own skills')
+        self.v2_commit({'omc/tools/new.txt': 'new\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        removed = [l for l in r.stdout.splitlines() if l.startswith('REMOVED ')]
+        self.assertEqual(removed, [
+            'REMOVED .claude/skills/brainstorm (the omc2 plugin serves it)',
+            'REMOVED .claude/skills/check (the omc2 plugin serves it)',
+            'REMOVED .claude/skills/explain (the omc2 plugin serves it)',
+            f'REMOVED .claude/settings.json SessionStart hook: {self.COMPACT}',
+            f'REMOVED .claude/settings.json SessionStart hook: {self.HERDR}',
+        ])
+        self.assertEqual(sorted(os.listdir(skills)), ['explain2', 'mine', 'own'])
+        self.assertEqual(json.loads(self.read('.claude/settings.json')), {
+            'permissions': {'allow': ['Bash(ls)']},
+            'hooks': {'SessionStart': [{'matcher': 'startup', 'hooks': [own_hook]}],
+                      'Stop': [{'hooks': [{'type': 'command', 'command': 'echo stop'}]}]}})
+        report = self.read('.cache/omc/install-report').splitlines()
+        for line in removed:
+            self.assertIn(line, report)
+        self.commit(self.project, 'updated')
+        again = self.install()
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertNotIn('REMOVED', again.stdout)
+        self.assertEqual(self.status(), '')
+
+    def test_a_claude_folder_holding_only_omcs_files_is_removed_whole(self):
+        self.earlier({'hooks': {'SessionStart': self.omc_hooks(herdr=self.OLD_HERDR)}})
+        r = self.install()  # same head: the clean-up runs all the same
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f'REMOVED .claude/settings.json SessionStart hook: {self.OLD_HERDR}', r.stdout.splitlines())
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude')))
+
+    def test_a_hook_sharing_an_entry_with_the_projects_keeps_the_entry(self):
+        entry = {'matcher': 'compact', 'hooks': [{'type': 'command', 'command': self.COMPACT},
+                                                  {'type': 'command', 'command': 'echo mine'}]}
+        self.earlier({'hooks': {'SessionStart': [entry]}}, links={})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(self.read('.claude/settings.json')), {'hooks': {'SessionStart': [
+            {'matcher': 'compact', 'hooks': [{'type': 'command', 'command': 'echo mine'}]}]}})
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude', 'skills')))
+
+    def test_a_settings_file_that_is_no_json_object_is_left(self):
+        self.earlier(None)
+        self.write(self.project, '.claude/settings.json', '{not json')
+        self.commit(self.project, 'broken settings')
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.read('.claude/settings.json'), '{not json')
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude', 'skills')))
+
+    def test_a_symlinked_claude_folder_is_left_alone(self):
+        self.installed()
+        outside = os.path.join(os.path.dirname(self.project), 'outside')
+        os.makedirs(os.path.join(outside, 'skills'))
+        os.symlink('../../omc/skills/explain', os.path.join(outside, 'skills', 'explain'))
+        os.symlink(outside, os.path.join(self.project, '.claude'))
+        self.commit(self.project, 'linked claude')
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.islink(os.path.join(outside, 'skills', 'explain')))
+        self.assertNotIn('REMOVED', r.stdout)
+
+
+class Machinery(Case):
+    """The omc2 section of the global instructions and the omc2 plugin, whatever the project: written by every install."""
+
+    def section(self, harness):
+        name = 'CLAUDE.md' if harness == 'claude' else 'AGENTS.md'
+        with open(os.path.join(self.claude_home if harness == 'claude' else self.codex_home, name), 'rb') as f:
+            return f.read()
+
+    def global_md(self):
+        with open(os.path.join(self.v2, 'instructions', 'global.md'), 'rb') as f:
+            return f.read()
+
+    def test_fresh_writes_the_section_for_both_harnesses_and_registers_the_plugin(self):
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for harness in ('claude', 'codex'):
+            text = self.section(harness)
+            self.assertTrue(text.startswith(machinery.BEGIN + b'\n'), harness)
+            self.assertTrue(text.endswith(self.global_md() + machinery.END + b'\n'), harness)
+        lines = [l for l in r.stdout.splitlines() if l.startswith(('SECTION ', 'PLUGIN '))]
+        self.assertEqual([' '.join(l.split()[:3]) for l in lines],
+                         ['SECTION claude created', 'PLUGIN claude installed', 'SECTION codex created',
+                          'PLUGIN codex installed'])
+        self.assertEqual(self.read('.cache/omc/install-report').splitlines()[-4:], lines)
+        self.assertEqual(self.calls()[-1], 'codex plugin list --json')
+        self.assertIn(f'claude plugin marketplace add {self.v2}', self.calls())
+        self.assertIn('claude plugin install omc2@oh-my-clanker-v2 --scope user', self.calls())
+        self.assertIn('codex plugin add omc2@oh-my-clanker-v2 --json', self.calls())
+
+    def test_a_second_install_changes_nothing_and_says_current(self):
+        self.installed()
+        before = (self.section('claude'), self.section('codex'))
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.section('claude'), self.section('codex')), before)
+        for line in ('SECTION claude current', 'PLUGIN claude current', 'SECTION codex current',
+                     'PLUGIN codex current'):
+            self.assertTrue(any(l.startswith(line) for l in r.stdout.splitlines()), line)
+        self.assertEqual(self.calls().count('claude plugin install omc2@oh-my-clanker-v2 --scope user'), 1)
+        self.assertEqual(self.status(), '')
+
+    def test_the_owners_own_instructions_stay_byte_for_byte(self):
+        mine = b'# mine\n\nkeep   me\n'
+        after = b'\n## and after\n'
+        with open(os.path.join(self.claude_home, 'CLAUDE.md'), 'wb') as f:
+            f.write(mine)
+        self.installed()
+        text = self.section('claude')
+        self.assertTrue(text.startswith(mine + b'\n' + machinery.BEGIN), text[:80])
+        with open(os.path.join(self.claude_home, 'CLAUDE.md'), 'wb') as f:
+            f.write(text + after)
+        self.v2_commit({'instructions/global.md': 'a new section\n'})
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('SECTION claude updated', r.stdout)
+        self.assertEqual(self.section('claude'), mine + b'\n' + machinery.BEGIN + b'\na new section\n' + machinery.END
+                         + b'\n' + after)
+
+    def test_a_plugin_version_bump_updates_the_plugin(self):
+        self.installed()
+        files = {}
+        for rel in ('.claude-plugin/marketplace.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
+            text = self.read(rel, repo=self.v2)
+            version = re.search(r'"version": "([^"]+)"', text).group(1)
+            files[rel] = text.replace(f'"version": "{version}"', f'"version": "{version}.1"')
+            self.assertNotEqual(files[rel], text, rel)
+        self.v2_commit(files)
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('PLUGIN claude updated omc2@oh-my-clanker-v2', r.stdout)
+        self.assertIn('PLUGIN codex updated omc2@oh-my-clanker-v2', r.stdout)
+        self.assertIn('claude plugin update omc2@oh-my-clanker-v2', self.calls())
+
+    def test_a_marketplace_registered_from_elsewhere_is_replaced(self):
+        elsewhere = os.path.join(os.path.dirname(self.v2), 'elsewhere')
+        for rel in ('.claude-plugin/marketplace.json', '.claude-plugin/plugin.json'):
+            self.write(elsewhere, rel, self.read(rel, repo=self.v2))
+        subprocess.run((sys.executable, FAKE, 'claude', 'plugin', 'marketplace', 'add', elsewhere), env=self.env,
+                       check=True, capture_output=True)
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('claude: replacing the oh-my-clanker-v2 marketplace registered from elsewhere', r.stdout)
+        self.assertIn('claude plugin marketplace remove oh-my-clanker-v2 --scope user', self.calls())
+        self.assertIn(f'claude plugin marketplace add {self.v2}', self.calls())
+
+    def test_a_harness_that_is_not_on_the_machine_is_named_and_left_alone(self):
+        tools = os.path.join(os.path.dirname(self.v2), 'tools')
+        os.makedirs(tools)
+        os.symlink(shutil.which('git'), os.path.join(tools, 'git'))
+        os.rmdir(self.claude_home)
+        os.rmdir(self.codex_home)
+        self.env['PATH'] = tools
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f'SKIPPED claude (not on PATH, no {self.claude_home})', r.stdout)
+        self.assertIn(f'SKIPPED codex (not on PATH, no {self.codex_home})', r.stdout)
+        self.assertFalse(os.path.exists(self.claude_home))
+        self.assertFalse(os.path.exists(self.codex_home))
+        self.assertFalse(os.path.exists(self.state))
+
+    def test_a_config_folder_without_its_cli_gets_the_section_but_no_plugin(self):
+        tools = os.path.join(os.path.dirname(self.v2), 'tools')
+        os.makedirs(tools)
+        os.symlink(shutil.which('git'), os.path.join(tools, 'git'))
+        self.env['PATH'] = tools
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('SKIPPED claude plugin (the claude CLI is not on PATH)', r.stdout)
+        self.assertTrue(self.section('claude').startswith(machinery.BEGIN))
+        self.assertTrue(self.section('codex').startswith(machinery.BEGIN))
+
+    def test_a_failing_cli_ends_the_install_with_the_command_and_the_project_part_stays(self):
+        self.env['FAKE_CLI_FAIL'] = 'marketplace add'
+        r = self.install()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn('error:', r.stderr)
+        self.assertIn('`claude plugin marketplace add', r.stderr)
+        self.assertIn('commit the install', r.stderr)
+        self.assertIn('then run `just install` again', r.stderr)
+        self.assertEqual(self.read('omc/VERSION'), self.sha1 + '\n')
+        self.assertTrue(self.read('.cache/omc/install-report').splitlines()[-1].startswith('FAILED '))
+        self.assertFalse(any(c.startswith('codex') for c in self.calls()), self.calls())
+        self.env.pop('FAKE_CLI_FAIL')
+        self.git(self.project, 'add', '-A')
+        self.git(self.project, 'commit', '-q', '-m', 'omc')
+        self.assertEqual(self.install().returncode, 0)
+
+    def test_a_symlinked_instructions_file_is_refused(self):
+        real = os.path.join(os.path.dirname(self.v2), 'real-claude.md')
+        with open(real, 'w', encoding='utf-8') as f:
+            f.write('mine\n')
+        os.symlink(real, os.path.join(self.claude_home, 'CLAUDE.md'))
+        r = self.install()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn('is a symlink', r.stderr)
+        with open(real, encoding='utf-8') as f:
+            self.assertEqual(f.read(), 'mine\n')
+
+    def test_malformed_markers_are_refused_and_nothing_is_rewritten(self):
+        broken = b'x\n' + machinery.BEGIN + b'\nno end\n'
+        with open(os.path.join(self.codex_home, 'AGENTS.md'), 'wb') as f:
+            f.write(broken)
+        r = self.install()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn('malformed omc2 section markers', r.stderr)
+        self.assertEqual(self.section('codex'), broken)
+
+    def test_a_refused_install_touches_no_machinery(self):
+        self.write(self.project, 'stray.txt', 'x\n')
+        r = self.install()
+        self.assertRefused(r, 'dirty')
+        self.assertFalse(os.path.exists(self.state))
+        self.assertEqual(os.listdir(self.claude_home), [])
+        self.assertEqual(os.listdir(self.codex_home), [])
+
+    def test_the_project_never_gets_a_claude_folder_or_a_pipeline_section(self):
+        self.write(self.project, 'AGENTS.md', '# root\n')
+        self.commit(self.project, 'root')
+        self.installed()
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude')))
+        self.assertEqual(self.read('AGENTS.md'), '# root\n')
+
+
 class RealV2(Case):
 
     def test_version_never_shipped(self):
@@ -602,13 +812,8 @@ class RealV2(Case):
         self.assertEqual(r.returncode, 0, r.stderr)
         head = self.git(REPO, 'rev-parse', 'HEAD').strip()
         self.assertEqual(self.read('omc/VERSION'), head + '\n')
-        skills = os.path.join(self.project, '.claude', 'skills')
-        expected = {'brainstorm', 'design', 'implement', 'audit', 'check', 'build', 'verify'}
-        expected |= set(self.git(REPO, 'ls-tree', '--name-only', 'HEAD', 'omc/skills/').split())
-        expected = {os.path.basename(p) for p in expected}
-        self.assertEqual(set(os.listdir(skills)), expected)
-        for name in expected:
-            self.assertTrue(os.path.isfile(os.path.join(skills, name, 'SKILL.md')), name)
+        self.assertFalse(os.path.lexists(os.path.join(self.project, '.claude')))
+        self.assertEqual(self.read('omc/AGENTS.md'), machinery.STARTER)
 
     def working_v2(self):
         """A temporary v2 whose one commit holds the real v2's working-tree copy of its tracked omc/, install.py and
@@ -616,20 +821,22 @@ class RealV2(Case):
         real = os.path.join(os.path.dirname(self.project), 'real-v2')
         self.git(real, 'init', '-q', real, cwd=os.path.dirname(real))
         for rel in self.git(REPO, 'ls-files', '--cached', '--others', '--exclude-standard', 'omc',
-                            'install/install.py', 'justfile').splitlines():
+                            'install', 'instructions', '.claude-plugin', '.codex-plugin', 'hooks', 'skills',
+                            'justfile').splitlines():
             if os.path.isfile(os.path.join(REPO, rel)):
                 os.makedirs(os.path.dirname(os.path.join(real, rel)), exist_ok=True)
                 shutil.copy2(os.path.join(REPO, rel), os.path.join(real, rel))
         self.commit(real, 'the working tree')
         return real
 
-    def test_herdr_hook_and_a_tool_run_leave_the_tree_clean(self):
+    def test_the_plugins_herdr_hook_and_a_tool_run_leave_the_tree_clean(self):
         real = self.working_v2()
         r = self.install(script=os.path.join(real, 'install', 'install.py'))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.commit(self.project, 'omc installed')
-        hooks = [h['command'] for e in json.loads(self.read('.claude/settings.json'))['hooks']['SessionStart']
-                 for h in e['hooks'] if 'herdr' in h['command']]
+        with open(os.path.join(REPO, 'hooks', 'hooks.json'), encoding='utf-8') as f:
+            entries = json.load(f)['hooks']['SessionStart']
+        hooks = [h['command'] for e in entries for h in e['hooks'] if 'herdr' in h['command']]
         self.assertEqual(len(hooks), 1, hooks)
         env = dict(self.env, TERM_PROGRAM='herdr', CLAUDE_PROJECT_DIR=self.project)
         ran = subprocess.run(('bash', '-c', hooks[0]), cwd=self.project, env=env, capture_output=True, text=True,

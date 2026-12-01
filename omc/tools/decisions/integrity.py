@@ -28,6 +28,9 @@ CHECKS = ('decisions check', 'questions', 'disagreed', 'record', 'links-check', 
 PHASES = ('design', 'implementation')
 SECTION = 'Decisions and the pages they change'
 LINKS_TOOL = 'omc/skills/reconcile-links/tool'   # repo-relative
+# what the texts that read the output say of the idle check (test_integrity pins it in each)
+DORMANT = ('with no decision log (none configured, or its file not written yet) and no protected page it is dormant: '
+           'it prints nothing and exits 0, which is green')
 LINKS_HOOK = 'omc/bin/links-check'   # the project's own link checks, run after the tool's when it exists
 NO_LOG_PROTECTED = 'paths.protected is set but no decision log is configured (paths.decision_log)'
 ROW_RE = re.compile(r'^\s*\|\s*`?decision (\d+)')  # a row whose first cell begins `decision <n>`

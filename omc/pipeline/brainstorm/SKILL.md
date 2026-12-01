@@ -57,7 +57,7 @@ implementation"; no coined compressions.
 `ROOT=$(git rev-parse --show-toplevel)` and run it in a subshell, `(cd "$ROOT" && …)`; a value a command printed is
 written out in the next one. The log is written only through `just decisions` and `/record-decision`. A commit stages
 its paths by name, `git add -- <path>…`, never `git add -A` or `git add .`, and its message ends with
-`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+the attribution trailer the harness's instructions give (none when they give none).
 
 ## `primer` — read the work context and show it to the owner.
 
@@ -98,9 +98,11 @@ is reopening it): the last message below, and nothing else.
 `superpowers:brainstorming`, inline in this session through the Skill tool, unmodified but for one override: it stops at
 the approved, committed design doc, `<date>-<slug>-design.md` in `paths.specs` (the branch's slug, committed by name),
 and it never invokes `superpowers:writing-plans`; this skill ends instead. Its primer and seed are the two steps above.
-Doubts in it go through `/answer-doubt`, rulings through `/record-decision`, in the conversation; the entries stay
-uncommitted in the log until `/design` commits them. A new external dependency or system gets its spike here, and a run
-over many units of the same kind its pilot with the owner, both before the design doc (AGENTS.md).
+The doc is committed only after the owner has approved the design in their own turn, in answer to a message that asked
+them for that approval; an answer to the seed or to a scope question approves nothing. Doubts in it go through
+`/answer-doubt`, rulings through `/record-decision`, in the conversation; the entries stay uncommitted in the log until
+`/design` commits them. A new external dependency or system gets its spike here, and a run over many units of the same
+kind its pilot with the owner, both before the design doc (AGENTS.md).
 
 ✓ `just omc record` finds the committed doc; it finds none: the brainstorm is not done, said to the owner, and it goes
 on. Found: the doc is shown to them, and the last message tells them, literally: "The design doc is committed. Type

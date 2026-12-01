@@ -1,0 +1,9 @@
+{
+  "name": "omc2",
+  "displayName": "Oh My Clanker! v2",
+  "version": "2.0.4",
+  "description": "The skills of oh-my-clanker v2, served from the omc/ folder of the repository you work in.",
+  "author": { "name": "Chris Husse" },
+  "license": "MIT",
+  "keywords": ["workflow", "pipeline", "skills"]
+}

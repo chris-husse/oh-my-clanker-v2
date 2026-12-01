@@ -77,13 +77,13 @@ merge-base", "a question file", "the record", "the plan", "before implementation
 **Shell.** Variables do not survive between commands: begin every command with `ROOT=$(git rev-parse --show-toplevel)`
 and run it in a subshell, `(cd "$ROOT" && …)`; a value a command printed (`<record>`, `<old base>`, a path) is written
 out in the next one; so are the configured paths, read from `omc/config.yaml`: `<log>` is `paths.decision_log` (no log
-configured: `<log>` is dropped from the command, and a step about the log is skipped),
-`<questions>` is `paths.questions` (a folder, ending with `/`), and `<protected>…` are the globs of `paths.protected`,
-each written as a `':(glob)<glob>'` pathspec. The log is written only through `just decisions` and `/record-decision`. A
-commit stages its paths by name, `git add -- <path>…`, never `git add -A` or `git add .`, and its message ends with
-`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-`<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the file and written out
-in each command; `origin/<base>` is its remote branch.
+configured: `<log>` is dropped from the command, and a step about the log is skipped), `<questions>` is
+`paths.questions` (a folder, ending with `/`), and `<protected>…` are the globs of `paths.protected`, each written as a
+`':(glob)<glob>'` pathspec. The log is written only through `just decisions` and `/record-decision`. A commit stages its
+paths by name, `git add -- <path>…`, never `git add -A` or `git add .`, and its message ends with the attribution
+trailer the harness's instructions give (none when they give none). `<trailer>` is that trailer; with none, the commit
+drops its `-m "<trailer>"`. `<base>` is `base` of `omc/config.yaml`, the base branch (`main` as shipped), read from the
+file and written out in each command; `origin/<base>` is its remote branch.
 
 **The record.** `<record>` is the path `just omc record` prints (the `*-design.md` of `paths.specs` the branch added and
 committed since the merge-base). More than one: the one with the branch's slug, else the newest by its date prefix, said
@@ -98,8 +98,9 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter design && j
 ```
 
 ✓ It prints `<record>` (exit 0): on to `fresh`. `no record committed on this branch` (exit 1): stop, nothing else
-run, to the owner: "No design doc is committed on this branch; finish the brainstorm first (`/brainstorm`), then type
-`/design` when you call the design done." An `error:` (exit 2, no `origin/<base>`): to the owner, with the error.
+run, to the owner, literally: "No design doc is committed on this branch; finish the brainstorm first (`/brainstorm`),
+then type `/design` when you call the design done." An `error:` (exit 2, no `origin/<base>`): to the owner, with the
+error.
 
 ## `fresh` — bring the branch onto `<base>`.
 
@@ -139,7 +140,7 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter design && {
    `just decisions pending --questions` no longer names):
 
    ```bash
-   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path>… && git commit -m "Design: the log and the question files before the rebase" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <path>… && git show --stat --format='%h %s' HEAD)
+   ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <path>… && git commit -m "Design: the log and the question files before the rebase" -m "<trailer>" -- <path>… && git show --stat --format='%h %s' HEAD)
    ```
 
    Any other dirty path (the record mid-hardening, another file under `<questions>`) goes to the owner, the options
@@ -282,7 +283,9 @@ ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just design-integrity-chec
 ```
 
 It prints one `PROBLEM: <check>: <detail>` line per break, `<check>` one of `decisions check`, `record`,
-`links-check`, `guard`, then `OK` or `<k> problems`. The `questions` and `disagreed` checks wait for the push gate:
+`links-check`, `guard`, then `OK` or `<k> problems`; with no decision log (none configured, or its file not written
+yet) and no protected page it is dormant: it prints nothing and exits 0, which is green. The `questions` and
+`disagreed` checks wait for the push gate:
 with `--phase design` an open question in a question file and an entry recorded `disagreed` are no problem here (the
 owner rules them after their screenshot review, in `/audit`'s `push`).
 
@@ -345,13 +348,13 @@ With `paths.protected` empty no page can be restored: the `staged restores:` par
 one commit, by name, `<k>` the entries `just decisions list --branch` printed. The staged restores go only into the
 commit's pathspec, never into `git add` (the restore staged them, and `git add` fails on a page it deleted); a staged
 restore alone is a commit too. Every page of `restored:` is named in one more paragraph,
-`-m "Restored from the merge-base: <page>, …"`, before the `Co-Authored-By` line; a page there that is not a staged
+`-m "Restored from the merge-base: <page>, …"`, before the attribution trailer, when there is one; a page there that is not a staged
 restore (HEAD and the merge-base both lack it: it was untracked, or only staged) is named in that paragraph only and
 never put into the pathspec, since `git commit --` fails on a path git does not know. With `restored:` empty, that
 paragraph is left out.
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <listed path>… && git commit -m "Design: decisions gathered (<k>)" -m "Restored from the merge-base: <page>, …" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- <listed path>… <staged restore>… && git show --stat --format='%h %s' HEAD)
+ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && git add -- <listed path>… && git commit -m "Design: decisions gathered (<k>)" -m "Restored from the merge-base: <page>, …" -m "<trailer>" -- <listed path>… <staged restore>… && git show --stat --format='%h %s' HEAD)
 ```
 
 Then `.cache/omc/restored` is removed: after the commit, or, with no commit, once a message has named the pages it
@@ -368,11 +371,14 @@ A refusal (the tree has changes the record would not cover; it lists them): to t
 Skip when `just omc plan` finds one (exit 0): on to `done`.
 
 The plan is written here, on the orchestrator model, from the committed record and this session's conversation (a
-hand-off would lose them). This session reads `<root>/omc/terminals/write-plan/SKILL.md` with the Read tool and follows
-it inline, `record: <record>`, `answer: none`, never as a subagent: `superpowers:writing-plans` and its plan rule (one
-`/apply-decision` task per entry in id order, the links task, then the feature's own tasks, each with its `Complexity:`
-line), saved as `<date>-<slug>-plan.md` in `paths.plans` and committed by name. Writing the plan builds and tests
-nothing. Its `OUTCOME` line is this step's own word:
+hand-off would lose them). This session reads `<root>/omc/terminals/write-plan/SKILL.md` now, in full, with the
+harness's file-reading tool (the Read tool in Claude Code), the whole file, in consecutive parts if your tool truncates,
+never a search of it; a shell command only where no such tool exists. That read is a Read call of its own, made after
+the shell commands before it (`just omc settled --record`, `just omc plan`) have returned, never added to that or any
+other shell command. It follows it inline, `record: <record>`, `answer: none`, never as a subagent:
+`superpowers:writing-plans` and its plan rule (one `/apply-decision` task per entry in id order, the links task, then
+the feature's own tasks, each with its `Complexity:` line), saved as `<date>-<slug>-plan.md` in `paths.plans` and
+committed by name. Writing the plan builds and tests nothing. Its `OUTCOME` line is this step's own word:
 
 - `written` (`path`, `tasks`): ✓ `just omc plan` prints that path; it does not: a hard stop. The tasks, one line each
   with its complexity and the main-session tasks named, are shown in the message; then on to `done`.
@@ -386,10 +392,10 @@ nothing. Its `OUTCOME` line is this step's own word:
 ROOT=$(git rev-parse --show-toplevel); (cd "$ROOT" && just omc enter --done && just omc handoff)
 ```
 
-- `continue`: one line, "The design and the plan are committed; going on to `/implement`.", then `/implement`
+- `continue`: one line, literally: "The design and the plan are committed; going on to `/implement`.", then `/implement`
   through the Skill tool, in this same turn. Nothing else follows here.
-- `ask` (`ask_for_provider_handoff: true` in `omc/config.yaml`): stop, to the owner: "The design and the plan are
-  committed; type `/implement`, in this session or a fresh one." Nothing follows.
+- `ask` (`ask_for_provider_handoff: true` in `omc/config.yaml`): stop, to the owner, literally: "The design and the plan
+  are committed; type `/implement`, in this session or a fresh one." Nothing follows.
 - An `error:` (exit 2, the flag is not a boolean): to the owner, with the error.
 
 ## The loop

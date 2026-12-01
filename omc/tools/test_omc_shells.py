@@ -2,7 +2,7 @@
 unittest, `_inline_else` and every expected fish string kept byte for byte. Rewritten only: the hooked path's helper
 is `just --justfile <checkout>/justfile omc` (fish_integration.title_helper, where omc had `<its python> -m omc`), the
 title command `python3 -I <root>/omc/tools/terminal_title.py` (where omc had `python -m omc.terminal_title`), the
-startup argv `claude -n <slug> --model <model> '/brainstorm .cache/omc/brief.md'` and the direnv case built by
+startup argv `claude -n <slug> --model <model> '/omc2:brainstorm .cache/omc/brief.md'` and the direnv case built by
 `shells.startup_argv` (omc built them in `session_plan`, which design.py replaces). `HOME` is a temporary
 directory for the real bash sessions. Run from the repository root:
 UV_PROJECT_ENVIRONMENT=.cache/venv uv run --frozen python -I -X pycache_prefix=.cache/pycache omc/tools/test_omc_shells.py"""
@@ -25,7 +25,7 @@ from shells import TMPDIR_PLACEHOLDER, FishShell, detect_shell, startup_argv  # 
 from terminal_title import terminal_title_argv  # noqa: E402
 from terminals import detect_terminal  # noqa: E402
 
-SEED = "/brainstorm .cache/omc/brief.md"
+SEED = "/omc2:brainstorm .cache/omc/brief.md"
 ARGS = dict(
     cwd="/w/tree",
     title="proj-1-fix",
@@ -139,7 +139,7 @@ class StartupArgvTest(unittest.TestCase):
     def test_the_startup_argv_with_a_model(self):
         self.assertEqual(
             startup_argv(session_name="feature/x", model="opus", seed=SEED),
-            ["claude", "-n", "feature/x", "--model", "opus", "/brainstorm .cache/omc/brief.md"],
+            ["claude", "-n", "feature/x", "--model", "opus", "/omc2:brainstorm .cache/omc/brief.md"],
         )
 
     def test_the_startup_argv_under_direnv(self):
@@ -201,7 +201,7 @@ class ShellsTest(unittest.TestCase):
                     self.assertEqual(run.seen[0], ("cd", "/w/tree"))
                     self.assertTrue(
                         run.seen[1][1][2].endswith(
-                            "direnv exec . claude -n s --model opus '/brainstorm .cache/omc/brief.md'"
+                            "direnv exec . claude -n s --model opus '/omc2:brainstorm .cache/omc/brief.md'"
                         ),
                         run.seen,
                     )

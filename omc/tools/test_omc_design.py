@@ -32,7 +32,7 @@ from omc_fixtures import FakeGitNexus, Repo  # noqa: E402
 
 TOOL = os.path.join(HERE, 'design.py')
 OMC_JUST = os.path.join(os.path.dirname(HERE), 'omc.just')  # the recipe tests' real recipes
-SESSION = '/brainstorm .cache/omc/brief.md'
+SESSION = '/omc2:brainstorm .cache/omc/brief.md'
 LAUNCH_VARS = ('CLAUDE_CODE_DISABLE_TERMINAL_TITLE', 'OMC_SLUG', 'OMC_PROVIDER')
 # design.py run with sys.platform set first (the reconcile is macOS only): argv[1] the platform, the rest the tool's
 ON_PLATFORM = ('import sys; sys.path.insert(0, {here!r}); import design; sys.platform = sys.argv[1]; '

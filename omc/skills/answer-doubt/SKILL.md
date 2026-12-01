@@ -107,9 +107,10 @@ page (an apply task of the plan, or `/review-decisions`). Never edit the page yo
 ## 3. (b) Needs a ruling: an open question that asks the same
 
 Find the run's question file (step 5 says how) and read its open questions. One that asks the same thing (the same
-passages, the same choice) takes this doubt: add this place to its `**Where.**` line (`; ` between places), and go to
-step 6 with its `Picked` and `Subagent` (agree or disagree as written there); no second question, no second agent.
-Otherwise go on.
+passages, the same choice) takes this doubt, in two actions, in this order: (1) edit that question's `**Where.**` line
+now: after its places write `; ` and this place in the form of the line, `**Where.** <old place>; <this place>`, and read
+the line back; (2) go to step 6 with its `Picked` and `Subagent` (agree or disagree as written there). No second
+question, no second agent. Otherwise go on.
 
 ## 4. (b) Needs a ruling: two answers
 
@@ -131,7 +132,8 @@ prompt; never show your answer to anyone before step 5, and never write or chang
 **The independent answer.** One fresh agent, `subagent_type: general-purpose`, no inherited conversation; inside
 `/design`, `/implement` or `/audit` it takes the model and effort `just omc models orchestrator` prints, otherwise the
 harness default; this skill names no model. Its prompt is the brief below with the angle brackets filled from the
-neutral question and the configured paths, and nothing else:
+neutral question and the configured paths, and nothing else, every label before an angle bracket copied word for word,
+`Options (in no order; none is recommended): ` included:
 
 ```
 You answer one design question for this project independently, from the project's docs alone. Edit no file.
@@ -163,7 +165,7 @@ legal, licensing or credential matter. A choice that contradicts a rule or an ow
 most. When in doubt, the lower level.
 
 Return, under 300 words, exactly these fields:
-Choice: <the option, one line>
+Choice: <the option's number in parentheses, `(2)`, and its words in one line; `(0)` and your own formulation when none fits>
 Scope and conditions: <the limits and qualifications that must hold, or "none">
 Evidence: <file:line and the quote, one line per passage or entry that decides it>
 Contradicts: <the rule or recorded entry the choice contradicts, quoted, or "none">
@@ -209,7 +211,8 @@ each:
 **Status.** open
 ```
 
-`**Subagent.**` is the agent's choice and `agree` or `disagree` (`(3), disagree.`); `**Acted on.**` is `yes` or `no`
+`**Subagent.**` is the agent's choice and `agree` or `disagree` (`(3), disagree.`) and nothing after the full stop, its
+reasons are not written on this line; `**Acted on.**` is `yes` or `no`
 (step 6). The title is one line, the gist. Every story id and scene id in the block is a link, as the vault's `LINKS.md`
 writes it where the project keeps one, relative to the question file:
 `[W9.2](../stories/member.md#W9.2%20—%20An%20incident)`, `[shift.incident](../screens/definitions/shift.incident.md)`; in

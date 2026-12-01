@@ -79,6 +79,23 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual(self.repo.git('log', '-1', '--format=%s').strip(), f'wip: squash of {BRANCH}')
         self.assertEqual(self.repo.git('diff', 'HEAD^', 'HEAD'), changes)  # the branch's changes, the same
 
+    def test_squash_keeps_each_co_authored_by_trailer_of_the_commits_it_folds_once_at_the_end(self):
+        opus = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+        sonnet = 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'
+        self.repo.commit('1.txt', '1\n', f'commit 1\n\n{opus}')
+        self.repo.commit('2.txt', '2\n', f'commit 2\n\n{sonnet}')
+        self.repo.commit('3.txt', '3\n', f'commit 3\n\n{opus}')
+        self.repo.commit('4.txt', '4\n', 'commit 4, no trailer')
+        self.verdict(self.omc('rebase', '--squash'), 0)
+        message = self.repo.git('log', '-1', '--format=%B').rstrip('\n')
+        self.assertEqual(message, f'wip: squash of {BRANCH}\n\n{opus}\n{sonnet}')
+
+    def test_squash_of_commits_without_trailers_adds_none(self):
+        self.repo.commit('1.txt', '1\n', 'commit 1')
+        self.repo.commit('2.txt', '2\n', 'commit 2')
+        self.verdict(self.omc('rebase', '--squash'), 0)
+        self.assertEqual(self.repo.git('log', '-1', '--format=%B').rstrip('\n'), f'wip: squash of {BRANCH}')
+
     def test_squash_with_nothing_over_the_merge_base_is_refused(self):
         head = self.sha('HEAD')
         self.assertRefused(self.omc('rebase', '--squash'))
